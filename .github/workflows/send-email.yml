@@ -1,0 +1,41 @@
+name: Enviar e-mail
+
+# Rodado manualmente (botão "Run workflow") para o teste da Fase 1,
+# e depois pela tarefa de notícias das 08:30.
+on:
+  workflow_dispatch:
+    inputs:
+      subject:
+        description: "Assunto"
+        required: true
+        default: "✅ Teste — sistema de alertas funcionando"
+      body:
+        description: "Texto do e-mail"
+        required: true
+        default: |
+          Olá! Este é um e-mail de teste do seu sistema de alertas.
+
+          Se você está lendo isto na caixa Principal, a Fase 1 está pronta:
+          o "carteiro" consegue te mandar mensagens.
+
+          Próximo passo: Fase 2 — o scanner da estratégia.
+
+permissions:
+  contents: read
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Enviar
+        env:
+          GMAIL_ADDRESS: ${{ secrets.GMAIL_ADDRESS }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          SUBJECT: ${{ inputs.subject }}
+          BODY: ${{ inputs.body }}
+        run: python src/mailer.py --subject "$SUBJECT" --body "$BODY"

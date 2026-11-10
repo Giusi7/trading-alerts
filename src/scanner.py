@@ -51,10 +51,10 @@ def market_open_today(asset, local: datetime) -> bool:
 def confidence(hist: dict | None) -> str | None:
     """Nota honesta a partir do histórico do modelo NAQUELE mercado."""
     if not hist or hist.get("n", 0) < 20:
-        return None
+        return "BAIXA"
     # precisa ter sido positivo no total E nos dois anos (treino e prova)
     if hist.get("avg", 0) <= 0 or hist.get("avg_1", 0) <= 0 or hist.get("avg_2", 0) <= 0:
-        return None  # sem vantagem comprovada nesse mercado -> não alerta
+        return "BAIXA"  # sem vantagem comprovada nesse mercado -> alerta com aviso e risco menor
     return "ALTA" if hist["avg"] >= 0.15 else "MÉDIA"
 
 
@@ -123,7 +123,8 @@ def main(argv: list[str] | None = None) -> int:
                     continue
                 hist = stats.get(idea.model, {}).get(asset.market)
                 conf = confidence(hist)
-                if conf is None:
+                if conf == "BAIXA" and idea.model != "VARRIDA":
+                    # FVG foi negativo em todos os mercados: fica desligado
                     print(f"{asset.name}: {idea.model} ignorado (sem vantagem histórica em {asset.market})")
                     continue
                 idea.confidence = conf

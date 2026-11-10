@@ -105,6 +105,9 @@ def format_idea(asset: Asset, idea, tf: str, rates: dict[str, float], news_line:
     if hist and hist.get("n"):
         lines.append(f"Histórico do modelo ({MARKET_NAME[asset.market]}, 2 anos): "
                      f"{hist['n']} trades, acerto {hist['win']:.0f}%, média {hist['avg']:+.2f}R")
+    if idea.confidence == "BAIXA":
+        lines.append("⚠️ ATENÇÃO: no backtest este modelo NÃO teve vantagem neste mercado.")
+        lines.append("   Trate como ideia para estudar; risco reduzido para 0,25%.")
     lines += [
         "",
         f"Ordem:     {'LIMITE (pendente)' if limit else 'A MERCADO (agora)'}",

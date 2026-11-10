@@ -12,6 +12,7 @@ BALANCE_USD = 2000.0
 
 # Risco por trade conforme a confiança (% do saldo)
 RISK_PCT = {
+    "BAIXA": 0.25,  # modelo sem vantagem comprovada naquele mercado
     "MÉDIA": 0.5,
     "ALTA": 1.0,
     "MUITO ALTA": 1.5,  # teto máximo
@@ -69,7 +70,7 @@ def _crypto(sym: str, kraken: str) -> Asset:
     )
 
 
-def _us(sym: str, name: str) -> Asset:
+def _us(sym: str, name: str, exchange: str = "NYSE") -> Asset:
     return Asset(
         name=name,
         yahoo=sym,
@@ -79,7 +80,7 @@ def _us(sym: str, name: str) -> Asset:
         session_close="16:00",
         currency="USD",
         news_ccy=("USD",),
-        tradingview=f"NASDAQ:{sym}",
+        tradingview=f"{exchange}:{sym.replace('-', '.')}",
     )
 
 
@@ -113,16 +114,16 @@ WATCHLIST: list[Asset] = [
     _crypto("XRP", "XRPUSD"),
     _crypto("DOGE", "XDGUSD"),
     _crypto("LINK", "LINKUSD"),
-    # Ações EUA — DESLIGADAS a pedido: no TradingView grátis a Nasdaq vem com ~10 min
-    # de atraso. Para religar, é só tirar o '#' das linhas abaixo.
-    # _us("AAPL", "Apple"),
-    # _us("MSFT", "Microsoft"),
-    # _us("NVDA", "Nvidia"),
-    # _us("AMZN", "Amazon"),
-    # _us("META", "Meta"),
-    # _us("GOOGL", "Alphabet"),
-    # _us("TSLA", "Tesla"),
-    # _us("AMD", "AMD"),
+    # Ações EUA — só NYSE. Nasdaq e futuros ficam de fora: no TradingView grátis
+    # a Nasdaq vem com ~10 min de atraso para o usuário.
+    _us("JPM", "JPMorgan"),
+    _us("V", "Visa"),
+    _us("WMT", "Walmart"),
+    _us("XOM", "ExxonMobil"),
+    _us("JNJ", "Johnson & Johnson"),
+    _us("KO", "Coca-Cola"),
+    _us("DIS", "Disney"),
+    _us("BRK-B", "Berkshire Hathaway"),
     # Ações Europa — maiores e mais negociadas
     _eu("ASML.AS", "ASML", "EUR", "EURONEXT:ASML"),
     _eu("SAP.DE", "SAP", "EUR", "XETR:SAP"),

@@ -3,8 +3,8 @@ name: Scanner
 # Roda de hora em hora. O próprio script respeita o bloqueio noturno
 # (00:30–06:00 Suíça) e os horários de cada mercado.
 on:
-  # schedule:  (ligado na Fase 3, depois do teste)
-  #   - cron: "5 4-23 * * *"  # UTC: cobre 06:05–00:05 na Suíça (inverno e verão)
+  schedule:
+    - cron: "5 4-23 * * *"  # UTC: cobre 06:05–00:05 na Suíça (inverno e verão)
   workflow_dispatch:
     inputs:
       dry_run:

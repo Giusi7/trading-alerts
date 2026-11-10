@@ -113,15 +113,16 @@ WATCHLIST: list[Asset] = [
     _crypto("XRP", "XRPUSD"),
     _crypto("DOGE", "XDGUSD"),
     _crypto("LINK", "LINKUSD"),
-    # Ações EUA — maiores e mais negociadas
-    _us("AAPL", "Apple"),
-    _us("MSFT", "Microsoft"),
-    _us("NVDA", "Nvidia"),
-    _us("AMZN", "Amazon"),
-    _us("META", "Meta"),
-    _us("GOOGL", "Alphabet"),
-    _us("TSLA", "Tesla"),
-    _us("AMD", "AMD"),
+    # Ações EUA — DESLIGADAS a pedido: no TradingView grátis a Nasdaq vem com ~10 min
+    # de atraso. Para religar, é só tirar o '#' das linhas abaixo.
+    # _us("AAPL", "Apple"),
+    # _us("MSFT", "Microsoft"),
+    # _us("NVDA", "Nvidia"),
+    # _us("AMZN", "Amazon"),
+    # _us("META", "Meta"),
+    # _us("GOOGL", "Alphabet"),
+    # _us("TSLA", "Tesla"),
+    # _us("AMD", "AMD"),
     # Ações Europa — maiores e mais negociadas
     _eu("ASML.AS", "ASML", "EUR", "EURONEXT:ASML"),
     _eu("SAP.DE", "SAP", "EUR", "XETR:SAP"),

@@ -4,6 +4,12 @@ name: Pesquisa
 # e publica results/research.md no branch "pesquisa".
 on:
   workflow_dispatch:
+    inputs:
+      script:
+        description: "research (variações) ou model_stats (histórico dos 2 modelos)"
+        default: model_stats
+        type: choice
+        options: [model_stats, research]
 
 permissions:
   contents: write
@@ -24,10 +30,10 @@ jobs:
           cache: pip
       - run: pip install -r requirements.txt
       - name: Rodar backtest
-        run: python src/research.py
+        run: python src/${{ inputs.script }}.py
       - name: Resumo na página do GitHub
         if: always()
-        run: test -f results/research.md && cat results/research.md >> "$GITHUB_STEP_SUMMARY" || true
+        run: cat results/*.md >> "$GITHUB_STEP_SUMMARY" || true
       - name: Publicar no branch "pesquisa"
         if: always()
         env:

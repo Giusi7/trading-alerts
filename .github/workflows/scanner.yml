@@ -1,0 +1,58 @@
+name: Scanner
+
+# Roda de hora em hora. O próprio script respeita o bloqueio noturno
+# (00:30–06:00 Suíça) e os horários de cada mercado.
+on:
+  # schedule:  (ligado na Fase 3, depois do teste)
+  #   - cron: "5 4-23 * * *"  # UTC: cobre 06:05–00:05 na Suíça (inverno e verão)
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Só testar (não envia e-mail)"
+        type: boolean
+        default: true
+      demo_bars:
+        description: "Teste: analisar os últimos N candles (0 = normal)"
+        default: "0"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: scanner
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Carregar memória (branch "estado")
+        run: |
+          git fetch -q origin estado 2>/dev/null && git show origin/estado:state.json > state.json \
+            || echo '{}' > state.json
+      - name: Rodar scanner
+        env:
+          GMAIL_ADDRESS: ${{ secrets.GMAIL_ADDRESS }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          DRY: ${{ inputs.dry_run }}
+          DEMO: ${{ inputs.demo_bars }}
+        run: |
+          if [ "$DRY" = "true" ]; then python src/scanner.py --dry-run --force --state state.json --demo-bars "${DEMO:-0}"
+          else python src/scanner.py --state state.json; fi
+      - name: Salvar memória
+        if: success() && inputs.dry_run != true
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          out=$(mktemp -d); cp state.json "$out/"; cd "$out"
+          git init -q -b estado && git add state.json
+          git -c user.name="trading-alerts-bot" -c user.email="actions@users.noreply.github.com" \
+            commit -q -m "estado $(date -u +%FT%H%M)"
+          git push -q -f "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}" estado

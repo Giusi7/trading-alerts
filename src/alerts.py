@@ -80,3 +80,55 @@ def format_alert(asset: Asset, sig: Signal, tf: str, rates: dict[str, float],
         "Ferramenta de apoio — não é garantia de resultado.",
     ]
     return subject, "\n".join(lines)
+
+
+# ---------------------------------------------------------------- modelos v2
+MODEL_NAME = {"VARRIDA": "Varrida de liquidez", "FVG": "Pullback no FVG"}
+MARKET_NAME = {"forex": "forex", "crypto": "cripto", "us_stock": "ações EUA",
+               "eu_stock": "ações Europa"}
+
+
+def format_idea(asset: Asset, idea, tf: str, rates: dict[str, float], news_line: str,
+                hist: dict | None, valid_until: str | None = None) -> tuple[str, str]:
+    buy = idea.direction == "BUY"
+    icon, word = ("🟢", "COMPRA") if buy else ("🔴", "VENDA")
+    limit = idea.order == "LIMITE"
+    subject = (f"{icon} {word}{' LIMITE' if limit else ''} {asset.name} {tf} — "
+               f"{MODEL_NAME[idea.model]} — Confiança {idea.confidence}")
+    pos_txt, real_risk, pct = position(asset, idea, rates)
+    inval_side = "abaixo" if buy else "acima"
+
+    lines = [
+        f"{icon} {word} — {asset.name} — {tf}",
+        f"Modelo: {MODEL_NAME[idea.model]} · Confiança: {idea.confidence}",
+    ]
+    if hist and hist.get("n"):
+        lines.append(f"Histórico do modelo ({MARKET_NAME[asset.market]}, 2 anos): "
+                     f"{hist['n']} trades, acerto {hist['win']:.0f}%, média {hist['avg']:+.2f}R")
+    lines += [
+        "",
+        f"Ordem:     {'LIMITE (pendente)' if limit else 'A MERCADO (agora)'}",
+        f"Entrada:   {fmt(idea.entry)}",
+        f"Stop:      {fmt(idea.stop)}  ({_dist(asset, idea.entry, idea.stop)})",
+        f"TP1:       {fmt(idea.tp1)}  ({_dist(asset, idea.entry, idea.tp1)}) → R:R 1:{idea.rr1:.1f}",
+        f"TP2:       {fmt(idea.tp2)}  ({_dist(asset, idea.entry, idea.tp2)}) → R:R 1:{idea.rr2:.1f}",
+        f"Posição:   {pos_txt}  → risco {real_risk:.0f} USD ({pct:g}%)",
+        "",
+        "Por quê:",
+        *[f"• {r}" for r in idea.reasons],
+        "",
+        news_line,
+    ]
+    if limit:
+        lines.append(f"Validade: até {valid_until} (Suíça). Cancele a ordem se um candle {tf} "
+                     f"fechar {inval_side} de {fmt(idea.cancel_level)} antes de ser executada.")
+    lines.append(f"Invalidação: stop em {fmt(idea.stop)}")
+    lines += [
+        "",
+        f"Gráfico: {asset.tradingview} no TradingView",
+        "Os preços vêm de fonte gratuita e podem diferir um pouco da sua corretora —",
+        "confira no gráfico antes de entrar. A decisão é sua.",
+        "",
+        "Ferramenta de apoio — não é garantia de resultado.",
+    ]
+    return subject, "\n".join(lines)

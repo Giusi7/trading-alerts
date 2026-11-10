@@ -55,7 +55,8 @@ def confidence(hist: dict | None) -> str | None:
     # precisa ter sido positivo no total E nos dois anos (treino e prova)
     if hist.get("avg", 0) <= 0 or hist.get("avg_1", 0) <= 0 or hist.get("avg_2", 0) <= 0:
         return "BAIXA"  # sem vantagem comprovada nesse mercado -> alerta com aviso e risco menor
-    return "ALTA" if hist["avg"] >= 0.15 else "MÉDIA"
+    # ALTA só com amostra grande (50+ trades); amostra pequena fica em MÉDIA
+    return "ALTA" if hist["avg"] >= 0.15 and hist["n"] >= 50 else "MÉDIA"
 
 
 def main(argv: list[str] | None = None) -> int:

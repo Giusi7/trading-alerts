@@ -59,6 +59,7 @@ def format_alert(asset: Asset, sig: Signal, tf: str, rates: dict[str, float],
 
     lines = [
         f"{icon} {word} — {asset.name} — {tf}",
+        f"📍 Onde operar: {asset.tradingview} (TradingView)",
         f"Confiança: {sig.confidence} ({sig.score}/5)",
         "",
         f"Entrada:   {fmt(sig.entry)}",
@@ -73,7 +74,6 @@ def format_alert(asset: Asset, sig: Signal, tf: str, rates: dict[str, float],
         news_line,
         f"Invalidação: fechamento {tf} {inval_side} de {fmt(sig.stop)}",
         "",
-        f"Gráfico: {asset.tradingview} no TradingView",
         "Os preços vêm de fonte gratuita e podem diferir um pouco da sua corretora —",
         "confira no gráfico antes de entrar.",
         "",
@@ -100,6 +100,7 @@ def format_idea(asset: Asset, idea, tf: str, rates: dict[str, float], news_line:
 
     lines = [
         f"{icon} {word} — {asset.name} — {tf}",
+        f"📍 Onde operar: {asset.tradingview} (TradingView)",
         f"Modelo: {MODEL_NAME[idea.model]} · Confiança: {idea.confidence}",
     ]
     if hist and hist.get("n"):
@@ -125,7 +126,6 @@ def format_idea(asset: Asset, idea, tf: str, rates: dict[str, float], news_line:
     lines.append(f"Invalidação: stop em {fmt(idea.stop)}")
     lines += [
         "",
-        f"Gráfico: {asset.tradingview} no TradingView",
         "Os preços vêm de fonte gratuita e podem diferir um pouco da sua corretora —",
         "confira no gráfico antes de entrar. A decisão é sua.",
         "",

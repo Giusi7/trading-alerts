@@ -24,7 +24,8 @@ def load() -> list[dict] | None:
         except Exception:  # noqa: BLE001
             continue
         out.append({"title": ev.get("title", ""), "ccy": ev.get("country", ""),
-                    "impact": ev.get("impact", ""), "time": t})
+                    "impact": ev.get("impact", ""), "time": t,
+                    "forecast": ev.get("forecast", ""), "previous": ev.get("previous", "")})
     return out
 
 

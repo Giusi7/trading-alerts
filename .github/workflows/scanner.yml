@@ -51,8 +51,8 @@ jobs:
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          out=$(mktemp -d); cp state.json "$out/"; cd "$out"
-          git init -q -b estado && git add state.json
+          out=$(mktemp -d); cp state.json "$out/"; cp calendar.json "$out/" 2>/dev/null || true; cd "$out"
+          git init -q -b estado && git add -A
           git -c user.name="trading-alerts-bot" -c user.email="actions@users.noreply.github.com" \
             commit -q -m "estado $(date -u +%FT%H%M)"
           git push -q -f "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}" estado

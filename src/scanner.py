@@ -82,6 +82,11 @@ def main(argv: list[str] | None = None) -> int:
     with open(a.stats, encoding="utf-8") as f:
         stats = json.load(f)
     events = news.load()
+    if events is not None:  # salvo junto da memória, para o briefing das 08:30
+        with open(os.path.join(os.path.dirname(os.path.abspath(a.state)), "calendar.json"), "w",
+                  encoding="utf-8") as f:
+            json.dump([{**e, "time": e["time"].tz_convert(TZ_LOCAL).isoformat()} for e in events],
+                      f, ensure_ascii=False, indent=0)
 
     found = []
     latest_close: dict[str, float] = {}

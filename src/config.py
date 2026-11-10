@@ -129,7 +129,7 @@ WATCHLIST: list[Asset] = [
     _eu("MC.PA", "LVMH", "EUR", "EURONEXT:MC"),
     _eu("NESN.SW", "Nestlé", "CHF", "SIX:NESN"),
     _eu("NOVN.SW", "Novartis", "CHF", "SIX:NOVN"),
-    _eu("ROG.SW", "Roche", "CHF", "SIX:ROG"),
+    _eu("UBSG.SW", "UBS", "CHF", "SIX:UBSG"),
 ]
 
 # ---------------------------------------------------------------- estratégia

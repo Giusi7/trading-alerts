@@ -1,0 +1,46 @@
+name: Pesquisa
+
+# Compara variações da estratégia (treino 1º ano, prova 2º ano)
+# e publica results/research.md no branch "pesquisa".
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pesquisa
+  cancel-in-progress: true
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Rodar backtest
+        run: python src/research.py
+      - name: Resumo na página do GitHub
+        if: always()
+        run: test -f results/research.md && cat results/research.md >> "$GITHUB_STEP_SUMMARY" || true
+      - name: Publicar no branch "pesquisa"
+        if: always()
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          test -d results || exit 0
+          out=$(mktemp -d)
+          cp -r results "$out/"
+          cd "$out"
+          git init -q -b pesquisa
+          git -c user.name="trading-alerts-bot" -c user.email="actions@users.noreply.github.com" \
+            commit -q --allow-empty -m "Backtest $(date -u +%F_%H%M)" 
+          git add -A
+          git -c user.name="trading-alerts-bot" -c user.email="actions@users.noreply.github.com" \
+            commit -q -m "Resultados do backtest"
+          git push -q -f "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}" pesquisa

@@ -160,6 +160,7 @@ class Engine:
         self.ph, self.pl = pivots(self.h, self.l, p.pivot_k)
         self.tph, self.tpl = pivots(self.h, self.l, p.target_pivot_k)
         self._daily = self._map_daily(daily, tz)
+        self._zcache: dict[tuple, list[Zone]] = {}
 
     # -- tendência do diário: usa só dias já FECHADOS antes do candle
     def _map_daily(self, daily: pd.DataFrame | None, tz: str) -> list[str]:
@@ -181,6 +182,12 @@ class Engine:
 
     # -- zonas de suporte/resistência conhecidas no candle t
     def zones(self, t: int, ph: np.ndarray, pl: np.ndarray, k: int, lookback: int) -> list[Zone]:
+        key = (t, id(ph), k, lookback)
+        if key not in self._zcache:
+            self._zcache[key] = self._zones(t, ph, pl, k, lookback)
+        return self._zcache[key]
+
+    def _zones(self, t: int, ph: np.ndarray, pl: np.ndarray, k: int, lookback: int) -> list[Zone]:
         a = self.atr[t]
         lo = max(0, t - lookback)
         hi = t - k  # pivô em i só é conhecido em i+k

@@ -9,7 +9,7 @@ rompimento com fechamento de candle 4h, FVG).
 
 ## Fases
 1. ✅ Carteiro de e-mail (`src/mailer.py`, workflow "Enviar e-mail")
-2. ⏳ Scanner da estratégia + backtest
+2. 🔧 Scanner da estratégia + backtest (`src/strategy.py`, workflow "Backtest")
 3. ⏳ Despertador automático (de hora em hora, 06:00–00:30 Suíça)
 4. ⏳ Briefing de notícias 08:30 (tarefa agendada do Claude)
 5. ⏳ Uso em paper trading e ajustes

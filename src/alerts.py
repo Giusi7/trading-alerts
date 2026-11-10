@@ -1,0 +1,82 @@
+"""Tamanho da posição e texto do e-mail de alerta (formato aprovado)."""
+
+from __future__ import annotations
+
+import math
+
+from config import BALANCE_USD, RISK_PCT, Asset
+from strategy import Signal, fmt
+
+
+def pip_size(asset: Asset) -> float:
+    return 0.01 if asset.currency == "JPY" else 0.0001
+
+
+def position(asset: Asset, sig: Signal, rates: dict[str, float]) -> tuple[str, float, float]:
+    """Retorna (texto da posição, risco real em USD, % do saldo)."""
+    pct = RISK_PCT[sig.confidence]
+    risk_usd = BALANCE_USD * pct / 100
+    to_usd = rates.get(asset.currency)
+    if to_usd is None:
+        return "⚠️ sem cotação da moeda para calcular — confira manualmente", 0.0, pct
+    loss_per_unit = sig.risk * to_usd  # USD perdidos por 1 unidade se bater o stop
+
+    if asset.market == "forex":
+        lots = math.floor(risk_usd / (loss_per_unit * 100_000) * 100) / 100
+        if lots < 0.01:
+            return "menor que 0.01 lote — risco abaixo do mínimo, considere pular", 0.0, pct
+        real = lots * 100_000 * loss_per_unit
+        return f"{lots:.2f} lote", real, pct
+    if asset.market == "crypto":
+        units = risk_usd / loss_per_unit
+        dec = 4 if sig.entry > 100 else 2 if sig.entry > 1 else 0
+        units = math.floor(units * 10**dec) / 10**dec
+        real = units * loss_per_unit
+        return f"{units:.{dec}f} {asset.name.split('/')[0]}", real, pct
+    shares = math.floor(risk_usd / loss_per_unit)
+    if shares < 1:
+        return "menos de 1 ação cabe nesse risco — considere pular", 0.0, pct
+    real = shares * loss_per_unit
+    return f"{shares} ações", real, pct
+
+
+def _dist(asset: Asset, a: float, b: float) -> str:
+    d = b - a
+    if asset.market == "forex":
+        return f"{d / pip_size(asset):+.0f} pips"
+    return f"{d / a * 100:+.2f}%"
+
+
+def format_alert(asset: Asset, sig: Signal, tf: str, rates: dict[str, float],
+                 news_line: str) -> tuple[str, str]:
+    buy = sig.direction == "BUY"
+    icon, word = ("🟢", "COMPRA") if buy else ("🔴", "VENDA")
+    subject = f"{icon} {word} {asset.name} {tf} — Confiança {sig.confidence}"
+
+    pos_txt, real_risk, pct = position(asset, sig, rates)
+    tp1_note = " (projetado — sem zona à frente)" if sig.projected else ""
+    inval_side = "abaixo" if buy else "acima"
+
+    lines = [
+        f"{icon} {word} — {asset.name} — {tf}",
+        f"Confiança: {sig.confidence} ({sig.score}/5)",
+        "",
+        f"Entrada:   {fmt(sig.entry)}",
+        f"Stop:      {fmt(sig.stop)}  ({_dist(asset, sig.entry, sig.stop)})",
+        f"TP1:       {fmt(sig.tp1)}  ({_dist(asset, sig.entry, sig.tp1)}) → R:R 1:{sig.rr1:.1f}{tp1_note}",
+        f"TP2:       {fmt(sig.tp2)}  ({_dist(asset, sig.entry, sig.tp2)}) → R:R 1:{sig.rr2:.1f}",
+        f"Posição:   {pos_txt}  → risco {real_risk:.0f} USD ({pct:g}%)",
+        "",
+        "Por quê:",
+        *[f"• {r}" for r in sig.reasons],
+        "",
+        news_line,
+        f"Invalidação: fechamento {tf} {inval_side} de {fmt(sig.stop)}",
+        "",
+        f"Gráfico: {asset.tradingview} no TradingView",
+        "Os preços vêm de fonte gratuita e podem diferir um pouco da sua corretora —",
+        "confira no gráfico antes de entrar.",
+        "",
+        "Ferramenta de apoio — não é garantia de resultado.",
+    ]
+    return subject, "\n".join(lines)

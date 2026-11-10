@@ -1,0 +1,158 @@
+"""Configuração central: ativos, risco, horários e parâmetros da estratégia.
+
+Tudo que você talvez queira ajustar no futuro está aqui.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+# ---------------------------------------------------------------- conta demo
+BALANCE_USD = 2000.0
+
+# Risco por trade conforme a confiança (% do saldo)
+RISK_PCT = {
+    "MÉDIA": 0.5,
+    "ALTA": 1.0,
+    "MUITO ALTA": 1.5,  # teto máximo
+}
+
+MIN_RR = 2.0  # risco/retorno mínimo no TP1
+
+# ---------------------------------------------------------------- horários
+TZ_LOCAL = "Europe/Zurich"
+NIGHT_BLOCK = ("00:30", "06:00")  # nada roda nesse intervalo (horário da Suíça)
+LONDON_OPEN_LOCAL = "09:00"  # checagem extra (1h, só excepcional)
+NY_OPEN_LOCAL = "15:30"  # checagem extra (1h, só excepcional)
+
+
+# ---------------------------------------------------------------- ativos
+@dataclass(frozen=True)
+class Asset:
+    name: str  # nome no alerta
+    yahoo: str  # ticker no Yahoo Finance
+    market: str  # forex | crypto | us_stock | eu_stock
+    tz: str  # fuso da sessão (para alinhar os candles de 4h como o TradingView)
+    anchor: str  # início do 1º candle de 4h do dia, no fuso acima
+    session_close: str | None = None  # só ações: fechamento do pregão
+    currency: str = "USD"  # moeda em que o preço é cotado
+    news_ccy: tuple[str, ...] = field(default_factory=tuple)  # moedas cujas notícias afetam
+    kraken: str | None = None  # par na Kraken (reserva para cripto)
+    tradingview: str = ""  # símbolo para você abrir no TradingView
+
+
+def _fx(pair: str, tv_prefix: str = "OANDA") -> Asset:
+    base, quote = pair[:3], pair[3:]
+    return Asset(
+        name=f"{base}/{quote}",
+        yahoo=f"{pair}=X",
+        market="forex",
+        tz="America/New_York",
+        anchor="17:00",  # sessão forex começa 17:00 Nova York
+        currency=quote,
+        news_ccy=(base, quote),
+        tradingview=f"{tv_prefix}:{pair}",
+    )
+
+
+def _crypto(sym: str, kraken: str) -> Asset:
+    return Asset(
+        name=f"{sym}/USD",
+        yahoo=f"{sym}-USD",
+        market="crypto",
+        tz="UTC",
+        anchor="00:00",
+        currency="USD",
+        news_ccy=("USD",),
+        kraken=kraken,
+        tradingview=f"COINBASE:{sym}USD",
+    )
+
+
+def _us(sym: str, name: str) -> Asset:
+    return Asset(
+        name=name,
+        yahoo=sym,
+        market="us_stock",
+        tz="America/New_York",
+        anchor="09:30",
+        session_close="16:00",
+        currency="USD",
+        news_ccy=("USD",),
+        tradingview=f"NASDAQ:{sym}",
+    )
+
+
+def _eu(sym: str, name: str, ccy: str, tv: str) -> Asset:
+    return Asset(
+        name=name,
+        yahoo=sym,
+        market="eu_stock",
+        tz="Europe/Zurich" if ccy == "CHF" else "Europe/Berlin",
+        anchor="09:00",
+        session_close="17:30",
+        currency=ccy,
+        news_ccy=(ccy,),
+        tradingview=tv,
+    )
+
+
+WATCHLIST: list[Asset] = [
+    # Forex — pares mais líquidos
+    _fx("EURUSD"),
+    _fx("GBPUSD"),
+    _fx("USDJPY"),
+    _fx("USDCHF"),
+    _fx("AUDUSD"),
+    _fx("USDCAD"),
+    _fx("EURCHF"),
+    # Cripto — maiores por volume
+    _crypto("BTC", "XBTUSD"),
+    _crypto("ETH", "ETHUSD"),
+    _crypto("SOL", "SOLUSD"),
+    _crypto("XRP", "XRPUSD"),
+    _crypto("DOGE", "XDGUSD"),
+    _crypto("LINK", "LINKUSD"),
+    # Ações EUA — maiores e mais negociadas
+    _us("AAPL", "Apple"),
+    _us("MSFT", "Microsoft"),
+    _us("NVDA", "Nvidia"),
+    _us("AMZN", "Amazon"),
+    _us("META", "Meta"),
+    _us("GOOGL", "Alphabet"),
+    _us("TSLA", "Tesla"),
+    _us("AMD", "AMD"),
+    # Ações Europa — maiores e mais negociadas
+    _eu("ASML.AS", "ASML", "EUR", "EURONEXT:ASML"),
+    _eu("SAP.DE", "SAP", "EUR", "XETR:SAP"),
+    _eu("SIE.DE", "Siemens", "EUR", "XETR:SIE"),
+    _eu("MC.PA", "LVMH", "EUR", "EURONEXT:MC"),
+    _eu("NESN.SW", "Nestlé", "CHF", "SIX:NESN"),
+    _eu("NOVN.SW", "Novartis", "CHF", "SIX:NOVN"),
+    _eu("ROG.SW", "Roche", "CHF", "SIX:ROG"),
+]
+
+# ---------------------------------------------------------------- estratégia
+@dataclass(frozen=True)
+class StrategyParams:
+    atr_len: int = 14
+    pivot_k: int = 3  # topo/fundo = maior/menor de 3 candles de cada lado
+    target_pivot_k: int = 5  # topos/fundos mais fortes para alvos
+    zone_lookback: int = 150  # ~25 dias de candles 4h para zonas
+    target_lookback: int = 400  # procura alvos mais longe
+    cluster_tol_atr: float = 0.5  # pivôs a menos de 0,5 ATR = mesma zona
+    min_zone_half_atr: float = 0.1
+    strong_body_atr: float = 0.6  # corpo do rompimento ≥ 0,6 ATR
+    strong_close_frac: float = 0.7  # fecha no terço extremo do candle
+    max_extension_atr: float = 1.5  # rompimento muito esticado = descarta
+    sweep_lookback: int = 12  # varrida de liquidez nos últimos 12 candles (2 dias)
+    stop_buffer_atr: float = 0.2  # margem contra pavio
+    min_stop_atr: float = 0.5
+    max_stop_atr: float = 3.0
+    pending_bars: int = 6  # setup MÉDIO espera reteste por até 6 candles (24h)
+    retest_tol_atr: float = 0.1
+    daily_fast: int = 20
+    daily_slow: int = 50
+
+
+PARAMS = StrategyParams()

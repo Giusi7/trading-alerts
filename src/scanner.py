@@ -24,7 +24,7 @@ import news
 from alerts import format_idea
 from config import NIGHT_BLOCK, TZ_LOCAL, WATCHLIST
 from models import FVG_VALID_BARS, fvg_idea, sweep_idea
-from strategy import Engine
+from strategy import Engine, fmt
 
 MAX_EMAILS_PER_RUN = 8
 STALE_AFTER = timedelta(hours=2)  # candle fechado há mais que isso = não alerta
@@ -59,6 +59,60 @@ def confidence(hist: dict | None) -> str | None:
     return "ALTA" if hist["avg"] >= 0.15 and hist["n"] >= 50 else "MÉDIA"
 
 
+MORNING_MAX_AGE = timedelta(hours=8)  # na análise da manhã, olha candles da madrugada
+
+
+def night_check(idea, h1: pd.DataFrame, bar_end: pd.Timestamp) -> tuple[str, str]:
+    """Sinal de um candle da madrugada: ainda vale? Usa os candles de 1h depois dele."""
+    after = h1[h1.index >= bar_end]
+    bull = idea.direction == "BUY"
+    if len(after):
+        if (bull and after["low"].min() <= idea.stop) or (not bull and after["high"].max() >= idea.stop):
+            return "done", "já bateu no stop durante a madrugada"
+        if (bull and after["high"].max() >= idea.tp1) or (not bull and after["low"].min() <= idea.tp1):
+            return "done", "já chegou no alvo (TP1) durante a madrugada"
+        price = float(after["close"].iloc[-1])
+    else:
+        price = idea.entry
+    moved = ((price - idea.entry) if bull else (idea.entry - price)) / idea.risk
+    when = bar_end.tz_convert(TZ_LOCAL)
+    note = (f"🌙 SINAL DA MADRUGADA — o candle 4h fechou às {when:%H:%M}.\n"
+            f"   Preço agora: {fmt(price)} ({moved:+.1f}R desde a entrada sugerida).")
+    if moved > 0.5:
+        note += "\n   O preço já andou a favor: entrar agora tem R:R pior. Considere esperar um recuo ou pular."
+    elif moved < -0.5:
+        note += "\n   O preço já andou contra, perto do stop: cuidado, confira o gráfico antes."
+    return "ok", note
+
+
+def morning_summary(local: datetime, analyzed: int, found: list, expired: list) -> tuple[str, str]:
+    n = len(found)
+    subject = (f"☀️ Análise da manhã {local:%d/%m} — "
+               + (f"{n} oportunidade{'s' if n != 1 else ''}" if n else "nenhuma oportunidade"))
+    lines = [f"☀️ ANÁLISE DA MANHÃ — {local:%d/%m %H:%M} (Suíça)",
+             f"Ativos analisados: {analyzed} (forex, cripto, ações EUA/NYSE, ações Europa)", ""]
+    if found:
+        lines.append("Oportunidades (cada uma chegou num e-mail separado com todos os detalhes):")
+        for asset, idea, _, _, _ in found:
+            side = "🟢 COMPRA" if idea.direction == "BUY" else "🔴 VENDA"
+            lines.append(f"• {side} {asset.name} — confiança {idea.confidence}")
+    else:
+        lines.append("Nenhum setup nos candles de 4h que fecharam desde ontem à noite.")
+        lines.append("Dia sem pressa: não force trades.")
+    if expired:
+        lines += ["", "Sinais da madrugada que já NÃO valem mais:"]
+        for asset, idea, why in expired:
+            side = "compra" if idea.direction == "BUY" else "venda"
+            lines.append(f"• {asset.name} ({side}): {why}")
+    lines += ["", "Próximas análises de hoje (fechamento dos candles de 4h):",
+              "• Forex: 07:05, 11:05, 15:05, 19:05, 23:05",
+              "• Cripto: 09:05, 13:05, 17:05, 21:05",
+              "• Ações Europa: ~13:20, ~17:20, ~17:50",
+              "• Ações EUA (NYSE): 20:05, 22:05",
+              "", "Briefing de notícias: por volta das 08:11."]
+    return subject, "\n".join(lines)
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--state", default="state.json")
@@ -67,6 +121,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--force", action="store_true", help="ignora o bloqueio noturno")
     ap.add_argument("--demo-bars", type=int, default=0,
                     help="teste: analisa os últimos N candles, ignorando memória e idade")
+    ap.add_argument("--morning", action="store_true", help="teste: força a análise da manhã")
     a = ap.parse_args(argv)
 
     now = datetime.now(timezone.utc)
@@ -82,6 +137,14 @@ def main(argv: list[str] | None = None) -> int:
             state = json.load(f)
     with open(a.stats, encoding="utf-8") as f:
         stats = json.load(f)
+    # Análise da manhã: dias úteis, na rodada das 06:xx, uma vez por dia.
+    # Inclui os candles que fecharam durante o bloqueio noturno.
+    today = f"{local:%Y-%m-%d}"
+    # (até as 07:59, caso o GitHub atrase a rodada das 06:05)
+    morning = a.morning or (local.weekday() < 5 and local.hour in (6, 7)
+                            and state.get("_morning") != today)
+    if morning:
+        print("☀️ Análise da manhã")
     events = news.load()
     if events is not None:  # salvo junto da memória, para o briefing das 08:30
         with open(os.path.join(os.path.dirname(os.path.abspath(a.state)), "calendar.json"), "w",
@@ -90,12 +153,15 @@ def main(argv: list[str] | None = None) -> int:
                       f, ensure_ascii=False, indent=0)
 
     found = []
+    expired: list = []
+    analyzed = 0
     latest_close: dict[str, float] = {}
     for asset in WATCHLIST:
         if not market_open_today(asset, local):
             continue
         try:
-            df = data.resample_4h(data.hourly(asset, 120), asset, now)
+            h1 = data.hourly(asset, 120)
+            df = data.resample_4h(h1, asset, now)
             if len(df) < 100:
                 print(f"{asset.name}: poucos dados ({len(df)})")
                 continue
@@ -104,6 +170,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"{asset.name}: erro nos dados — {e}")
             continue
         latest_close[asset.name] = float(eng.c[-1])
+        analyzed += 1
         ends = df["end"]
         last = state.get(asset.name)
         new = [t for t in range(eng.n) if last is None or ends.iloc[t] > pd.Timestamp(last)]
@@ -112,7 +179,8 @@ def main(argv: list[str] | None = None) -> int:
         if a.demo_bars:
             new = list(range(max(0, eng.n - a.demo_bars), eng.n))
         for t in (new if a.demo_bars else new[-3:]):
-            if ends.iloc[t] < now - STALE_AFTER and not a.demo_bars:
+            max_age = MORNING_MAX_AGE if morning else STALE_AFTER
+            if ends.iloc[t] < now - max_age and not a.demo_bars:
                 continue
             for fn in (sweep_idea, fvg_idea):
                 try:
@@ -129,25 +197,41 @@ def main(argv: list[str] | None = None) -> int:
                     print(f"{asset.name}: {idea.model} ignorado (sem vantagem histórica em {asset.market})")
                     continue
                 idea.confidence = conf
-                found.append((asset, idea, ends.iloc[t], hist))
+                note = None
+                if morning and ends.iloc[t] < now - STALE_AFTER:
+                    status, note = night_check(idea, h1, ends.iloc[t])
+                    if status == "done":
+                        expired.append((asset, idea, note))
+                        continue
+                found.append((asset, idea, ends.iloc[t], hist, note))
         state[asset.name] = ends.iloc[-1].isoformat()
         print(f"{asset.name}: ok (último candle {ends.iloc[-1].tz_convert(TZ_LOCAL):%d/%m %H:%M})")
 
     rates = data.fx_rates(latest_close)
     sent = 0
-    for asset, idea, bar_end, hist in found[:MAX_EMAILS_PER_RUN]:
+    for asset, idea, bar_end, hist, note in found[:MAX_EMAILS_PER_RUN]:
         valid = None
         if idea.order == "LIMITE":
             valid = (bar_end + timedelta(hours=4 * FVG_VALID_BARS)).tz_convert(TZ_LOCAL)
             valid = f"{valid:%d/%m %H:%M}"
         subject, body = format_idea(asset, idea, "4H", rates, news.news_line(events, asset, now),
                                     hist, valid)
+        if note:
+            body = note + "\n\n" + body
         print("\n" + "=" * 60 + f"\n{subject}\n{body}")
         if not a.dry_run:
             from mailer import send_email
             send_email(subject, body)
             sent += 1
     print(f"\nSetups: {len(found)} | e-mails enviados: {sent}")
+
+    if morning:
+        subject, body = morning_summary(local, analyzed, found, expired)
+        print("\n" + "=" * 60 + f"\n{subject}\n{body}")
+        if not a.dry_run:
+            from mailer import send_email
+            send_email(subject, body)
+            state["_morning"] = today
 
     with open(a.state, "w", encoding="utf-8") as f:
         json.dump(state, f, indent=1)

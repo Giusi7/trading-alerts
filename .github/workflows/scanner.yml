@@ -14,6 +14,10 @@ on:
       demo_bars:
         description: "Teste: analisar os últimos N candles (0 = normal)"
         default: "0"
+      morning:
+        description: "Teste: simular a análise da manhã"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -43,8 +47,10 @@ jobs:
           GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
           DRY: ${{ inputs.dry_run }}
           DEMO: ${{ inputs.demo_bars }}
+          MORNING: ${{ inputs.morning }}
         run: |
-          if [ "$DRY" = "true" ]; then python src/scanner.py --dry-run --force --state state.json --demo-bars "${DEMO:-0}"
+          M=""; [ "$MORNING" = "true" ] && M="--morning"
+          if [ "$DRY" = "true" ]; then python src/scanner.py --dry-run --force --state state.json --demo-bars "${DEMO:-0}" $M
           else python src/scanner.py --state state.json; fi
       - name: Salvar memória
         if: success() && inputs.dry_run != true

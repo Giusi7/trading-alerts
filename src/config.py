@@ -56,17 +56,17 @@ def _fx(pair: str, tv_prefix: str = "OANDA") -> Asset:
     )
 
 
-def _crypto(sym: str, kraken: str) -> Asset:
+def _crypto(sym: str, kraken: str | None = None, yahoo: str | None = None) -> Asset:
     return Asset(
         name=f"{sym}/USD",
-        yahoo=f"{sym}-USD",
+        yahoo=yahoo or f"{sym}-USD",
         market="crypto",
         tz="UTC",
         anchor="00:00",
         currency="USD",
         news_ccy=("USD",),
         kraken=kraken,
-        tradingview=f"COINBASE:{sym}USD",
+        tradingview=f"BINANCE:{sym}USDT",
     )
 
 
@@ -114,6 +114,25 @@ WATCHLIST: list[Asset] = [
     _crypto("XRP", "XRPUSD"),
     _crypto("DOGE", "XDGUSD"),
     _crypto("LINK", "LINKUSD"),
+    _crypto("BNB"),
+    _crypto("ADA", "ADAUSD"),
+    _crypto("AVAX", "AVAXUSD"),
+    _crypto("DOT", "DOTUSD"),
+    _crypto("LTC", "XLTCZUSD"),
+    _crypto("BCH", "BCHUSD"),
+    _crypto("TRX", "TRXUSD"),
+    _crypto("XLM", "XXLMZUSD"),
+    _crypto("ATOM", "ATOMUSD"),
+    _crypto("NEAR", "NEARUSD"),
+    _crypto("AAVE", "AAVEUSD"),
+    _crypto("ETC", "XETCZUSD"),
+    _crypto("FIL", "FILUSD"),
+    _crypto("HBAR", "HBARUSD"),
+    _crypto("ICP", "ICPUSD"),
+    _crypto("ALGO", "ALGOUSD"),
+    _crypto("SHIB", "SHIBUSD"),
+    _crypto("UNI", "UNIUSD", yahoo="UNI7083-USD"),
+    _crypto("SUI", "SUIUSD", yahoo="SUI20947-USD"),
     # Ações EUA — só NYSE. Nasdaq e futuros ficam de fora: no TradingView grátis
     # a Nasdaq vem com ~10 min de atraso para o usuário.
     _us("JPM", "JPMorgan"),
@@ -124,6 +143,23 @@ WATCHLIST: list[Asset] = [
     _us("KO", "Coca-Cola"),
     _us("DIS", "Disney"),
     _us("BRK-B", "Berkshire Hathaway"),
+    _us("MA", "Mastercard"),
+    _us("BAC", "Bank of America"),
+    _us("GS", "Goldman Sachs"),
+    _us("PG", "Procter & Gamble"),
+    _us("HD", "Home Depot"),
+    _us("MCD", "McDonald's"),
+    _us("NKE", "Nike"),
+    _us("CVX", "Chevron"),
+    _us("UNH", "UnitedHealth"),
+    _us("LLY", "Eli Lilly"),
+    _us("ABBV", "AbbVie"),
+    _us("MRK", "Merck"),
+    _us("ORCL", "Oracle"),
+    _us("CRM", "Salesforce"),
+    _us("IBM", "IBM"),
+    _us("GE", "GE Aerospace"),
+    _us("CAT", "Caterpillar"),
     # Ações Europa — maiores e mais negociadas
     _eu("ASML.AS", "ASML", "EUR", "EURONEXT:ASML"),
     _eu("SAP.DE", "SAP", "EUR", "XETR:SAP"),

@@ -176,3 +176,31 @@ def utcnow() -> datetime:
 
 def ago(**kw) -> datetime:
     return utcnow() - timedelta(**kw)
+
+
+def expected_last_end(asset: Asset, now: datetime) -> pd.Timestamp:
+    """Fim (UTC) do último candle de 4h que JÁ deveria estar fechado e assentado.
+
+    Usado para não baixar dados à toa: se a memória já tem esse candle, pula.
+    (Não considera feriados — nesse caso só baixa e não acha nada novo.)
+    """
+    settle = timedelta(minutes=SETTLE_MIN.get(asset.market, 5))
+    ref = pd.Timestamp(now - settle).tz_convert(asset.tz)
+    if not asset.session_close:
+        mins = ref.hour * 60 + ref.minute
+        offset = (mins - _hm(asset.anchor)) % 1440 % 240
+        end = (ref - pd.Timedelta(minutes=offset)).floor("min")
+        return end.tz_convert("UTC")
+    o, c = _hm(asset.anchor), _hm(asset.session_close)
+    ends = []
+    for back in range(0, 6):
+        day = (ref - pd.Timedelta(days=back)).normalize()
+        if day.weekday() >= 5:
+            continue
+        m = o + 240
+        while m < c:
+            ends.append(day + pd.Timedelta(minutes=m))
+            m += 240
+        ends.append(day + pd.Timedelta(minutes=c))
+    past = [e for e in ends if e <= ref]
+    return max(past).tz_convert("UTC")

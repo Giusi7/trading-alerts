@@ -159,6 +159,10 @@ def main(argv: list[str] | None = None) -> int:
     for asset in WATCHLIST:
         if not market_open_today(asset, local):
             continue
+        last = state.get(asset.name)
+        if last and not morning and not a.demo_bars:
+            if pd.Timestamp(last) >= data.expected_last_end(asset, now):
+                continue  # nenhum candle novo fechou: não baixa nada (economiza GitHub)
         try:
             h1 = data.hourly(asset, 120)
             df = data.resample_4h(h1, asset, now)

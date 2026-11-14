@@ -9,7 +9,7 @@ on:
         description: "research (variações) ou model_stats (histórico dos 2 modelos)"
         default: model_stats
         type: choice
-        options: [model_stats, research]
+        options: [model_stats, research, check_tickers]
 
 permissions:
   contents: write

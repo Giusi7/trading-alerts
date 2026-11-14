@@ -60,20 +60,70 @@ def _next_target(eng: Engine, t: int, entry: float, tp1: float, risk: float, bul
     return nxt[0] if nxt else entry + sign * max(3 * risk, abs(tp1 - entry) * 1.5)
 
 
-def sweep_idea(eng: Engine, t: int) -> Idea | None:
+DISP_CLOSE_FRAC = 0.7  # displacement: fecha nos 30% finais do candle
+DISP_WINDOW = 3  # displacement precisa vir até 3 candles depois da varrida
+PD_LOOKBACK = 60  # premium/discount: faixa dos últimos 60 candles 4h (~10 dias)
+
+
+def is_displacement(eng: Engine, u: int, bull: bool, disp_atr: float) -> bool:
+    """Candle forte na direção da reversão: corpo ≥ disp_atr × ATR e fecha perto da ponta."""
+    o, h, l, c, a = eng.o[u], eng.h[u], eng.l[u], eng.c[u], eng.atr[u]
+    rng = max(h - l, 1e-12)
+    body = (c - o) if bull else (o - c)
+    pos = (c - l) / rng if bull else (h - c) / rng
+    return body >= disp_atr * a and pos >= DISP_CLOSE_FRAC
+
+
+def dealing_range(eng: Engine, s: int, n: int = PD_LOOKBACK) -> tuple[float, float, float]:
+    """(mínima, equilíbrio 50%, máxima) da faixa entre o swing high e o swing low recentes."""
+    lo, hi = float(eng.l[max(0, s - n):s].min()), float(eng.h[max(0, s - n):s].max())
+    return lo, (lo + hi) / 2, hi
+
+
+def sweep_idea(eng: Engine, t: int, displacement: bool = False, pd_zone: bool = False,
+               disp_atr: float = 0.8) -> Idea | None:
+    """Varrida de liquidez no candle t (ou, com displacement, varrida até 3 candles
+    antes e o candle forte de confirmação em t)."""
     a = eng.atr[t]
-    if t < 60 or np.isnan(a):
-        return None
-    sw = _swept(eng, t, 1)
-    if not sw:
-        return None
-    d, z = sw
-    bull = d == "BUY"
-    if not trend_ok(eng, t, bull, "with"):
+    if t < PD_LOOKBACK + 5 or np.isnan(a):
         return None
     o, h, l, c = eng.o, eng.h, eng.l, eng.c
+
+    if not displacement:
+        s = t
+        sw = _swept(eng, t, 1)
+        if not sw:
+            return None
+        d, z = sw
+        bull = d == "BUY"
+    else:
+        sw = None
+        for s in range(t, max(t - DISP_WINDOW, 0) - 1, -1):
+            sw = _swept(eng, s, 1)
+            if sw:
+                break
+        if not sw:
+            return None
+        d, z = sw
+        bull = d == "BUY"
+        if not is_displacement(eng, t, bull, disp_atr):
+            return None
+        for u in range(s, t):  # já houve confirmação antes? então este não é o 1º
+            if is_displacement(eng, u, bull, disp_atr):
+                return None
+        for u in range(s + 1, t):  # varrida invalidada no meio do caminho
+            if (bull and c[u] < z.bottom) or (not bull and c[u] > z.top):
+                return None
+
+    if not trend_ok(eng, s, bull, "with"):
+        return None
     entry = c[t]
-    stop = clamp_stop(entry, (l[t] - BUF * a) if bull else (h[t] + BUF * a), a, bull)
+    if pd_zone:
+        lo, mid, hi = dealing_range(eng, s)
+        if (bull and entry >= mid) or (not bull and entry <= mid):
+            return None
+    extreme = l[s:t + 1].min() if bull else h[s:t + 1].max()
+    stop = clamp_stop(entry, (extreme - BUF * a) if bull else (extreme + BUF * a), a, bull)
     if stop is None:
         return None
     tp1 = target(eng, t, entry, stop, bull, "zone")
@@ -83,16 +133,25 @@ def sweep_idea(eng: Engine, t: int) -> Idea | None:
     tp2 = _next_target(eng, t, entry, tp1, risk, bull)
     if bull:
         why = [f"Pavio varreu abaixo do suporte {fmt(z.bottom)}–{fmt(z.top)} "
-               f"(mínima {fmt(l[t])}) e o candle 4h fechou de volta acima",
-               "Leitura: rompimento falso — stops de vendedores/compradores caçados"]
+               f"(mínima {fmt(extreme)}) e o candle 4h fechou de volta acima",
+               "Leitura: rompimento falso — stops caçados abaixo dos fundos"]
     else:
         why = [f"Pavio varreu acima da resistência {fmt(z.bottom)}–{fmt(z.top)} "
-               f"(máxima {fmt(h[t])}) e o candle 4h fechou de volta abaixo",
+               f"(máxima {fmt(extreme)}) e o candle 4h fechou de volta abaixo",
                "Leitura: rompimento falso — stops caçados acima dos topos"]
     if z.touches >= 2:
         why.append(f"Zona de liquidez ({z.touches} toques — topos/fundos iguais)")
+    if displacement:
+        body = abs(c[t] - o[t]) / a
+        why.append(f"Displacement ✅ candle forte {'de alta' if bull else 'de baixa'} "
+                   f"(corpo = {body:.1f}× ATR, fechou perto da {'máxima' if bull else 'mínima'})")
+    if pd_zone:
+        lo, mid, hi = dealing_range(eng, s)
+        why.append(f"{'Discount' if bull else 'Premium'} ✅ preço na metade "
+                   f"{'inferior' if bull else 'superior'} da faixa {fmt(lo)}–{fmt(hi)} "
+                   f"(equilíbrio {fmt(mid)})")
     why.append(f"Diário em tendência de {'alta' if bull else 'baixa'} ✅")
-    why.append(f"Stop além do pavio da varrida; alvo na próxima zona do outro lado")
+    why.append("Stop além do pavio da varrida; alvo na próxima zona do outro lado")
     return Idea("VARRIDA", d, "MERCADO", t, entry, stop, tp1, tp2, why)
 
 

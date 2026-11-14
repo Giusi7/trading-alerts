@@ -38,6 +38,8 @@ def in_night_block(local: datetime) -> bool:
 
 
 def market_open_today(asset, local: datetime) -> bool:
+    if asset.weekend_only:  # criptos extras: só sábado e domingo
+        return local.weekday() >= 5
     if asset.market == "crypto":
         return True
     wd = local.weekday()  # 0 = segunda

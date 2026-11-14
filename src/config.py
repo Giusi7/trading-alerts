@@ -40,6 +40,7 @@ class Asset:
     news_ccy: tuple[str, ...] = field(default_factory=tuple)  # moedas cujas notícias afetam
     kraken: str | None = None  # par na Kraken (reserva para cripto)
     tradingview: str = ""  # símbolo para você abrir no TradingView
+    weekend_only: bool = False  # cripto extra: só analisada sábado e domingo
 
 
 def _fx(pair: str, tv_prefix: str = "OANDA") -> Asset:
@@ -56,7 +57,8 @@ def _fx(pair: str, tv_prefix: str = "OANDA") -> Asset:
     )
 
 
-def _crypto(sym: str, kraken: str | None = None, yahoo: str | None = None) -> Asset:
+def _crypto(sym: str, kraken: str | None = None, yahoo: str | None = None,
+            weekend: bool = False) -> Asset:
     return Asset(
         name=f"{sym}/USD",
         yahoo=yahoo or f"{sym}-USD",
@@ -67,6 +69,7 @@ def _crypto(sym: str, kraken: str | None = None, yahoo: str | None = None) -> As
         news_ccy=("USD",),
         kraken=kraken,
         tradingview=f"BINANCE:{sym}USDT",
+        weekend_only=weekend,
     )
 
 
@@ -133,6 +136,47 @@ WATCHLIST: list[Asset] = [
     _crypto("SHIB", "SHIBUSD"),
     _crypto("UNI", "UNIUSD", yahoo="UNI7083-USD"),
     _crypto("SUI", "SUIUSD", yahoo="SUI20947-USD"),
+    # Cripto EXTRA — só no fim de semana (sábado e domingo), quando forex e
+    # ações estão fechados. Total no fim de semana: 25 + 39 = 64 criptos.
+    _crypto("XMR", weekend=True),
+    _crypto("HYPE", yahoo="HYPE32196-USD", weekend=True),
+    _crypto("TAO", yahoo="TAO22974-USD", weekend=True),
+    _crypto("APT", yahoo="APT21794-USD", weekend=True),
+    _crypto("ARB", yahoo="ARB11841-USD", weekend=True),
+    _crypto("OP", weekend=True),
+    _crypto("INJ", weekend=True),
+    _crypto("RENDER", weekend=True),
+    _crypto("FET", weekend=True),
+    _crypto("LDO", weekend=True),
+    _crypto("ONDO", weekend=True),
+    _crypto("ENA", weekend=True),
+    _crypto("POL", yahoo="POL28321-USD", weekend=True),
+    _crypto("SEI", weekend=True),
+    _crypto("WIF", weekend=True),
+    _crypto("BONK", weekend=True),
+    _crypto("FLOKI", weekend=True),
+    _crypto("IMX", yahoo="IMX10603-USD", weekend=True),
+    _crypto("GRT", yahoo="GRT6719-USD", weekend=True),
+    _crypto("STX", yahoo="STX4847-USD", weekend=True),
+    _crypto("KAS", weekend=True),
+    _crypto("AR", weekend=True),
+    _crypto("ZEC", weekend=True),
+    _crypto("DASH", weekend=True),
+    _crypto("QNT", weekend=True),
+    _crypto("XTZ", weekend=True),
+    _crypto("VET", weekend=True),
+    _crypto("THETA", weekend=True),
+    _crypto("EGLD", weekend=True),
+    _crypto("SAND", weekend=True),
+    _crypto("MANA", weekend=True),
+    _crypto("AXS", weekend=True),
+    _crypto("CRV", weekend=True),
+    _crypto("SNX", weekend=True),
+    _crypto("RUNE", weekend=True),
+    _crypto("NEO", weekend=True),
+    _crypto("IOTA", weekend=True),
+    _crypto("XDC", weekend=True),
+    _crypto("HNT", weekend=True),
     # Ações EUA — só NYSE. Nasdaq e futuros ficam de fora: no TradingView grátis
     # a Nasdaq vem com ~10 min de atraso para o usuário.
     _us("JPM", "JPMorgan"),

@@ -141,17 +141,29 @@ def sweep_idea(eng: Engine, t: int, displacement: bool = False, pd_zone: bool = 
                "Leitura: rompimento falso — stops caçados acima dos topos"]
     if z.touches >= 2:
         why.append(f"Zona de liquidez ({z.touches} toques — topos/fundos iguais)")
-    if displacement:
-        body = abs(c[t] - o[t]) / a
-        why.append(f"Displacement ✅ candle forte {'de alta' if bull else 'de baixa'} "
-                   f"(corpo = {body:.1f}× ATR, fechou perto da {'máxima' if bull else 'mínima'})")
-    if pd_zone:
-        lo, mid, hi = dealing_range(eng, s)
-        why.append(f"{'Discount' if bull else 'Premium'} ✅ preço na metade "
-                   f"{'inferior' if bull else 'superior'} da faixa {fmt(lo)}–{fmt(hi)} "
-                   f"(equilíbrio {fmt(mid)})")
     why.append(f"Diário em tendência de {'alta' if bull else 'baixa'} ✅")
     why.append("Stop além do pavio da varrida; alvo na próxima zona do outro lado")
+
+    # --- Confirmações extras: INFORMATIVAS (no backtest não melhoraram como filtro).
+    #     Servem para o seu julgamento final no gráfico.
+    body = (c[t] - o[t] if bull else o[t] - c[t]) / a
+    if displacement or is_displacement(eng, t, bull, disp_atr):
+        why.append(f"Displacement: ✅ candle forte {'de alta' if bull else 'de baixa'} "
+                   f"(corpo = {body:.1f}× ATR, fechou perto da {'máxima' if bull else 'mínima'})")
+    else:
+        why.append(f"Displacement: ainda não (corpo = {max(body, 0):.1f}× ATR). Confirmação extra "
+                   f"opcional: um candle 4h {'de alta' if bull else 'de baixa'} com corpo ≥ 0,8× ATR "
+                   f"nos próximos 3 candles")
+    lo, mid, hi = dealing_range(eng, s)
+    in_favor = (bull and entry < mid) or (not bull and entry > mid)
+    zone = "Discount (metade de baixo)" if entry < mid else "Premium (metade de cima)"
+    if in_favor:
+        why.append(f"Premium/Discount: ✅ {zone} da faixa {fmt(lo)}–{fmt(hi)} "
+                   f"(equilíbrio {fmt(mid)}) — bom lugar para {'comprar' if bull else 'vender'}")
+    else:
+        why.append(f"Premium/Discount: ⚠️ {zone} da faixa {fmt(lo)}–{fmt(hi)} "
+                   f"(equilíbrio {fmt(mid)}) — {'comprando caro' if bull else 'vendendo barato'}, "
+                   f"mais cuidado")
     return Idea("VARRIDA", d, "MERCADO", t, entry, stop, tp1, tp2, why)
 
 

@@ -225,3 +225,37 @@ def wide_sweep_idea(eng: Engine, t: int) -> Idea | None:
     if idea:
         idea.model = "VARRIDA_AMPLA"
     return idea
+
+
+DONCHIAN_BARS = 120  # 20 dias de candles 4h
+
+
+def donchian_idea(eng: Engine, t: int) -> Idea | None:
+    """ROMPIMENTO DE 20 DIAS (Donchian) — estratégia EXTRA para cripto (tendência).
+    COMPRA: candle 4h fecha acima da máxima dos últimos 20 dias, com o diário em alta.
+    VENDA: fecha abaixo da mínima dos últimos 20 dias, com o diário em baixa.
+    Stop 2 ATR; alvo 2R (o que foi testado); TP2 3R opcional."""
+    n = DONCHIAN_BARS
+    a = eng.atr[t]
+    if t < n + 2 or np.isnan(a):
+        return None
+    h, l, c = eng.h, eng.l, eng.c
+    hh, hh_prev = h[t - n:t].max(), h[t - n - 1:t - 1].max()
+    ll, ll_prev = l[t - n:t].min(), l[t - n - 1:t - 1].min()
+    if c[t] > hh and c[t - 1] <= hh_prev and eng.daily_at(t) == "up":
+        bull = True
+    elif c[t] < ll and c[t - 1] >= ll_prev and eng.daily_at(t) == "down":
+        bull = False
+    else:
+        return None
+    sign = 1 if bull else -1
+    entry = c[t]
+    stop = entry - sign * 2 * a
+    risk = abs(entry - stop)
+    why = [f"Candle 4h fechou {'ACIMA da máxima' if bull else 'ABAIXO da mínima'} dos últimos 20 dias "
+           f"({fmt(hh if bull else ll)})",
+           f"Diário em tendência de {'alta' if bull else 'baixa'} ✅ — rompimento a favor da tendência",
+           "Estratégia de tendência: cripto costuma continuar o movimento depois de romper extremos",
+           "Stop = 2 ATR; alvo testado = 2R (TP2 em 3R é opcional)"]
+    return Idea("DONCHIAN", "BUY" if bull else "SELL", "MERCADO", t, entry, stop,
+                entry + sign * 2 * risk, entry + sign * 3 * risk, why)

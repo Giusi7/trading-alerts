@@ -84,6 +84,7 @@ def format_alert(asset: Asset, sig: Signal, tf: str, rates: dict[str, float],
 
 # ---------------------------------------------------------------- modelos v2
 MODEL_NAME = {"VARRIDA": "Varrida de liquidez", "VARRIDA_AMPLA": "Varrida ampla (sem filtro do diário)",
+              "DONCHIAN": "Rompimento de 20 dias (Donchian)",
               "FVG": "Pullback no FVG"}
 MARKET_NAME = {"forex": "forex", "crypto": "cripto", "us_stock": "ações EUA",
                "eu_stock": "ações Europa"}
@@ -106,6 +107,9 @@ def format_idea(asset: Asset, idea, tf: str, rates: dict[str, float], news_line:
     if hist and hist.get("n"):
         lines.append(f"Histórico do modelo ({MARKET_NAME[asset.market]}, 2 anos): "
                      f"{hist['n']} trades, acerto {hist['win']:.0f}%, média {hist['avg']:+.2f}R")
+    if asset.market == "crypto":
+        lines.append("💡 Cripto se move em bloco: se chegarem vários sinais de cripto juntos, eles são")
+        lines.append("   quase a mesma aposta — considere entrar em no máximo 2–3 ao mesmo tempo.")
     if idea.confidence == "BAIXA":
         lines.append("⚠️ ATENÇÃO: no backtest este modelo NÃO teve vantagem neste mercado.")
         lines.append("   Trate como ideia para estudar; risco reduzido para 0,25%.")

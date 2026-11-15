@@ -15,7 +15,7 @@ import numpy as np
 
 import data
 from config import TZ_LOCAL, WATCHLIST
-from models import fvg_fill, fvg_idea, sweep_idea, wide_sweep_idea
+from models import donchian_idea, fvg_fill, fvg_idea, sweep_idea, wide_sweep_idea
 from research import Trade, cost_price, simulate, st
 from strategy import Engine
 
@@ -24,7 +24,7 @@ LABEL = {"forex": "Forex", "crypto": "Cripto", "us_stock": "Ações EUA", "eu_st
 
 
 def trades_for(eng: Engine, asset) -> dict[str, list[dict]]:
-    out = {"VARRIDA": [], "VARRIDA_AMPLA": [], "FVG": []}
+    out = {"VARRIDA": [], "VARRIDA_AMPLA": [], "DONCHIAN": [], "FVG": []}
     cost = lambda p: cost_price(asset, p)  # noqa: E731
 
     # VARRIDA: entrada a mercado no fechamento
@@ -59,6 +59,23 @@ def trades_for(eng: Engine, asset) -> dict[str, list[dict]]:
             break
         out["VARRIDA_AMPLA"].append({"asset": asset.name, "market": asset.market,
                                      "time": tr.time, "r": res[0]})
+        busy = res[1]
+
+    # DONCHIAN (extra, cripto): rompimento de 20 dias a favor do diário
+    busy = -1
+    for t in range(60, eng.n):
+        if t <= busy:
+            continue
+        idea = donchian_idea(eng, t)
+        if not idea:
+            continue
+        tr = Trade(asset.name, asset.market, t, eng.df.index[t], idea.direction,
+                   idea.entry, idea.stop, idea.tp1)
+        res = simulate(eng, tr, cost(idea.entry))
+        if res is None:
+            break
+        out["DONCHIAN"].append({"asset": asset.name, "market": asset.market,
+                                "time": tr.time, "r": res[0]})
         busy = res[1]
 
     # FVG: ordem limite; executa se o preço voltar ao meio do FVG
@@ -102,7 +119,7 @@ def clean(s: dict) -> dict:
 
 def main() -> int:
     os.makedirs("results", exist_ok=True)
-    rows = {"VARRIDA": [], "VARRIDA_AMPLA": [], "FVG": []}
+    rows = {"VARRIDA": [], "VARRIDA_AMPLA": [], "DONCHIAN": [], "FVG": []}
     first = last = None
     for a in WATCHLIST:
         try:

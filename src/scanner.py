@@ -224,7 +224,8 @@ def main(argv: list[str] | None = None) -> int:
                                     hist, valid)
         if note:
             body = note + "\n\n" + body
-        print("\n" + "=" * 60 + f"\n{subject}\n{body}")
+        print("\n" + "=" * 60 + f"\n[candle 4h fechado em {bar_end.tz_convert(TZ_LOCAL):%a %d/%m %H:%M}]"
+              f"\n{subject}\n{body}")
         if not a.dry_run:
             from mailer import send_email
             send_email(subject, body)

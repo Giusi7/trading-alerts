@@ -9,7 +9,7 @@ on:
         description: "research (variações) ou model_stats (histórico dos 2 modelos)"
         default: model_stats
         type: choice
-        options: [model_stats, research, check_tickers, confirm_research, zeiierman_research]
+        options: [model_stats, research, check_tickers, confirm_research, zeiierman_research, signal_research]
 
 permissions:
   contents: write
@@ -21,7 +21,7 @@ concurrency:
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

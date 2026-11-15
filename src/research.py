@@ -86,7 +86,7 @@ def clamp_stop(entry: float, stop: float, a: float, bull: bool) -> float | None:
 
 
 def target(eng: Engine, t: int, entry: float, stop: float, bull: bool, mode: str,
-           rr_fixed: float = 2.0) -> float | None:
+           rr_fixed: float = 2.0, min_rr: float = MIN_RR) -> float | None:
     risk = abs(entry - stop)
     sign = 1 if bull else -1
     if mode == "fixed":
@@ -98,8 +98,8 @@ def target(eng: Engine, t: int, entry: float, stop: float, bull: bool, mode: str
         tg = sorted(z.bottom for z in zs if z.bottom > entry + 0.25 * a)
     else:
         tg = sorted((z.top for z in zs if z.top < entry - 0.25 * a), reverse=True)
-    tp = tg[0] if tg else entry + sign * MIN_RR * risk
-    if abs(tp - entry) / risk < MIN_RR:
+    tp = tg[0] if tg else entry + sign * min_rr * risk
+    if abs(tp - entry) / risk < min_rr:
         return None
     return tp
 

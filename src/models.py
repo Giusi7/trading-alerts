@@ -81,7 +81,7 @@ def dealing_range(eng: Engine, s: int, n: int = PD_LOOKBACK) -> tuple[float, flo
 
 
 def sweep_idea(eng: Engine, t: int, displacement: bool = False, pd_zone: bool = False,
-               disp_atr: float = 0.8) -> Idea | None:
+               disp_atr: float = 0.8, trend_mode: str = "with", min_rr: float = 2.0) -> Idea | None:
     """Varrida de liquidez no candle t (ou, com displacement, varrida até 3 candles
     antes e o candle forte de confirmação em t)."""
     a = eng.atr[t]
@@ -115,7 +115,7 @@ def sweep_idea(eng: Engine, t: int, displacement: bool = False, pd_zone: bool = 
             if (bull and c[u] < z.bottom) or (not bull and c[u] > z.top):
                 return None
 
-    if not trend_ok(eng, s, bull, "with"):
+    if not trend_ok(eng, s, bull, trend_mode):
         return None
     entry = c[t]
     if pd_zone:
@@ -126,7 +126,7 @@ def sweep_idea(eng: Engine, t: int, displacement: bool = False, pd_zone: bool = 
     stop = clamp_stop(entry, (extreme - BUF * a) if bull else (extreme + BUF * a), a, bull)
     if stop is None:
         return None
-    tp1 = target(eng, t, entry, stop, bull, "zone")
+    tp1 = target(eng, t, entry, stop, bull, "zone", min_rr=min_rr)
     if tp1 is None:
         return None
     risk = abs(entry - stop)
@@ -141,7 +141,13 @@ def sweep_idea(eng: Engine, t: int, displacement: bool = False, pd_zone: bool = 
                "Leitura: rompimento falso — stops caçados acima dos topos"]
     if z.touches >= 2:
         why.append(f"Zona de liquidez ({z.touches} toques — topos/fundos iguais)")
-    why.append(f"Diário em tendência de {'alta' if bull else 'baixa'} ✅")
+    d_tr = eng.daily_at(s)
+    if d_tr == ("up" if bull else "down"):
+        why.append(f"Diário em tendência de {'alta' if bull else 'baixa'} ✅")
+    elif d_tr == "flat":
+        why.append("Diário sem tendência clara")
+    else:
+        why.append(f"⚠️ Diário em tendência contrária ({'baixa' if bull else 'alta'})")
     why.append("Stop além do pavio da varrida; alvo na próxima zona do outro lado")
 
     # --- Confirmações extras: INFORMATIVAS (no backtest não melhoraram como filtro).

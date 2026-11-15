@@ -27,6 +27,8 @@ from models import FVG_VALID_BARS, donchian_idea, fvg_idea, sweep_idea, wide_swe
 from strategy import Engine, fmt
 
 MAX_EMAILS_PER_RUN = 8
+MAX_DONCHIAN_EMAILS = 3  # cripto rompe em bloco: no máximo 3 e-mails, o resto vai listado
+DONCHIAN_MAX_HOLD = 90  # mesmo limite do backtest (90 candles 4h)
 STALE_AFTER = timedelta(hours=2)  # candle fechado há mais que isso = não alerta
 ZRH = ZoneInfo(TZ_LOCAL)
 
@@ -204,6 +206,24 @@ def main(argv: list[str] | None = None) -> int:
                     # modelos extras (FVG, Varrida ampla) só alertam onde o histórico é positivo
                     print(f"{asset.name}: {idea.model} ignorado (sem vantagem histórica em {asset.market})")
                     continue
+                if idea.model == "DONCHIAN":
+                    # igual ao backtest: 1 trade por vez por moeda — só manda outro sinal
+                    # depois que o anterior bateu no stop ou no alvo
+                    opened = state.setdefault("_donchian_open", {})
+                    op = opened.get(asset.name)
+                    if op:
+                        since = pd.Timestamp(op["since"])
+                        after = df[(df["end"] > since) & (df["end"] <= ends.iloc[t])]
+                        if op["dir"] == "BUY":
+                            done = (after["low"] <= op["stop"]).any() or (after["high"] >= op["tp1"]).any()
+                        else:
+                            done = (after["high"] >= op["stop"]).any() or (after["low"] <= op["tp1"]).any()
+                        if done or len(after) >= DONCHIAN_MAX_HOLD:
+                            opened.pop(asset.name)
+                        else:
+                            continue
+                    opened[asset.name] = {"dir": idea.direction, "stop": float(idea.stop),
+                                          "tp1": float(idea.tp1), "since": ends.iloc[t].isoformat()}
                 idea.confidence = conf
                 note = None
                 if morning and ends.iloc[t] < now - STALE_AFTER:
@@ -217,7 +237,12 @@ def main(argv: list[str] | None = None) -> int:
 
     rates = data.fx_rates(latest_close)
     sent = 0
-    for asset, idea, bar_end, hist, note in found[:MAX_EMAILS_PER_RUN]:
+    donch = [x for x in found if x[1].model == "DONCHIAN"]
+    others = [x for x in found if x[1].model != "DONCHIAN"]
+    send_list = others[:MAX_EMAILS_PER_RUN] + donch[:MAX_DONCHIAN_EMAILS]
+    extra_donch = donch[MAX_DONCHIAN_EMAILS:]
+    last_donch = donch[:MAX_DONCHIAN_EMAILS][-1] if donch else None
+    for asset, idea, bar_end, hist, note in send_list:
         valid = None
         if idea.order == "LIMITE":
             valid = (bar_end + timedelta(hours=4 * FVG_VALID_BARS)).tz_convert(TZ_LOCAL)
@@ -226,6 +251,11 @@ def main(argv: list[str] | None = None) -> int:
                                     hist, valid)
         if note:
             body = note + "\n\n" + body
+        if extra_donch and last_donch is not None and idea is last_donch[1]:
+            names = ", ".join(f"{'🟢' if x[1].direction == 'BUY' else '🔴'} {x[0].name}" for x in extra_donch)
+            body += (f"\n\n📋 Outras {len(extra_donch)} criptos também romperam agora (mesma estratégia, "
+                     f"mesma direção do mercado): {names}.\nNão mandei e-mail de cada uma — "
+                     "é quase a mesma aposta. Se quiser, me peça a análise de alguma.")
         print("\n" + "=" * 60 + f"\n[candle 4h fechado em {bar_end.tz_convert(TZ_LOCAL):%a %d/%m %H:%M}]"
               f"\n{subject}\n{body}")
         if not a.dry_run:

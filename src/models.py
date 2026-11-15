@@ -214,3 +214,14 @@ def fvg_fill(eng: Engine, idea: Idea, u: int) -> str:
     if (bull and eng.c[u] < idea.cancel_level) or (not bull and eng.c[u] > idea.cancel_level):
         return "cancel"
     return "wait"
+
+
+def wide_sweep_idea(eng: Engine, t: int) -> Idea | None:
+    """VARRIDA AMPLA (estratégia EXTRA): a mesma Varrida, mas sem exigir o diário a
+    favor. Só pega os sinais que a Varrida atual NÃO pega (sem duplicar alertas)."""
+    if sweep_idea(eng, t) is not None:
+        return None
+    idea = sweep_idea(eng, t, trend_mode="any")
+    if idea:
+        idea.model = "VARRIDA_AMPLA"
+    return idea

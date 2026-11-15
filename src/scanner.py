@@ -23,7 +23,7 @@ import data
 import news
 from alerts import format_idea
 from config import NIGHT_BLOCK, TZ_LOCAL, WATCHLIST
-from models import FVG_VALID_BARS, fvg_idea, sweep_idea
+from models import FVG_VALID_BARS, fvg_idea, sweep_idea, wide_sweep_idea
 from strategy import Engine, fmt
 
 MAX_EMAILS_PER_RUN = 8
@@ -188,7 +188,7 @@ def main(argv: list[str] | None = None) -> int:
             max_age = MORNING_MAX_AGE if morning else STALE_AFTER
             if ends.iloc[t] < now - max_age and not a.demo_bars:
                 continue
-            for fn in (sweep_idea, fvg_idea):
+            for fn in (sweep_idea, wide_sweep_idea, fvg_idea):
                 try:
                     idea = fn(eng, t)
                 except Exception:  # noqa: BLE001
@@ -199,7 +199,7 @@ def main(argv: list[str] | None = None) -> int:
                 hist = stats.get(idea.model, {}).get(asset.market)
                 conf = confidence(hist)
                 if conf == "BAIXA" and idea.model != "VARRIDA":
-                    # FVG foi negativo em todos os mercados: fica desligado
+                    # modelos extras (FVG, Varrida ampla) só alertam onde o histórico é positivo
                     print(f"{asset.name}: {idea.model} ignorado (sem vantagem histórica em {asset.market})")
                     continue
                 idea.confidence = conf

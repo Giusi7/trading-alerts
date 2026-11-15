@@ -83,7 +83,8 @@ def format_alert(asset: Asset, sig: Signal, tf: str, rates: dict[str, float],
 
 
 # ---------------------------------------------------------------- modelos v2
-MODEL_NAME = {"VARRIDA": "Varrida de liquidez", "FVG": "Pullback no FVG"}
+MODEL_NAME = {"VARRIDA": "Varrida de liquidez", "VARRIDA_AMPLA": "Varrida ampla (sem filtro do diário)",
+              "FVG": "Pullback no FVG"}
 MARKET_NAME = {"forex": "forex", "crypto": "cripto", "us_stock": "ações EUA",
                "eu_stock": "ações Europa"}
 

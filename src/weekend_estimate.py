@@ -58,7 +58,7 @@ def main() -> int:
                 continue
             if loc.hour == 1:  # candle das 01:00 cai no bloqueio noturno
                 continue
-            key = loc.floor("h")
+            key = df["end"].iloc[t]  # UTC (evita erro na troca de horário de verão)
             if v_ok and sweep_idea(eng, t):
                 runs[key]["varrida"].append(a.name)
             if open_tr is None:
@@ -70,7 +70,8 @@ def main() -> int:
 
     per_weekend = defaultdict(lambda: {"sinais": 0, "emails": 0, "varrida": 0, "donchian": 0})
     for key, r in runs.items():
-        sat = (key - pd.Timedelta(days=key.weekday() - 5)).normalize()
+        kl = key.tz_convert(TZ_LOCAL)
+        sat = pd.Timestamp((kl - pd.Timedelta(days=kl.weekday() - 5)).date())
         w = per_weekend[sat]
         w["varrida"] += len(r["varrida"])
         w["donchian"] += len(r["donchian"])

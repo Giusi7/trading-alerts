@@ -96,7 +96,7 @@ def _dur(h: float) -> str:
     return f"~{h / 24:.1f} dias".replace(".0 dias", " dias").replace(".", ",")
 
 
-def timing_lines(hist: dict | None, bar_end) -> list[str]:
+def timing_lines(hist: dict | None, bar_end, rr1: float | None = None) -> list[str]:
     """Estimativa de quando o TP1 costuma ser atingido (histórico do modelo/mercado)."""
     if not hist or "tp_h50" not in hist or bar_end is None:
         return []
@@ -115,6 +115,9 @@ def timing_lines(hist: dict | None, bar_end) -> list[str]:
         f"     (o normal foi entre {_dur(hist['tp_h25'])} e {_dur(hist['tp_h75'])}).",
         f"   • Estimativa: por volta de {fmt_t(med)}; a maioria dos acertos até {fmt_t(late)}.",
     ]
+    if rr1 is not None and rr1 >= 3.5:
+        out.append(f"   • ⚠️ Este alvo está mais longe que o normal (R:R 1:{rr1:.1f}): tende a demorar "
+                   "MAIS que essas médias.")
     if "sl_h50" in hist:
         out.append(f"   • Quando dá errado, o stop costuma ser atingido em {_dur(hist['sl_h50'])}.")
     out.append(f"   • Lembre: só ~{hist.get('win', 0):.0f}% dos sinais chegam ao alvo — deixe o stop e o "
@@ -155,7 +158,7 @@ def format_idea(asset: Asset, idea, tf: str, rates: dict[str, float], news_line:
         f"TP1:       {fmt(idea.tp1)}  ({_dist(asset, idea.entry, idea.tp1)}) → R:R 1:{idea.rr1:.1f}",
         f"TP2:       {fmt(idea.tp2)}  ({_dist(asset, idea.entry, idea.tp2)}) → R:R 1:{idea.rr2:.1f}",
         f"Posição:   {pos_txt}  → risco {real_risk:.0f} USD ({pct:g}%)",
-        *timing_lines(hist, bar_end),
+        *timing_lines(hist, bar_end, idea.rr1),
         "",
         "Por quê:",
         *[f"• {r}" for r in idea.reasons],

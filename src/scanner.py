@@ -248,7 +248,7 @@ def main(argv: list[str] | None = None) -> int:
             valid = (bar_end + timedelta(hours=4 * FVG_VALID_BARS)).tz_convert(TZ_LOCAL)
             valid = f"{valid:%d/%m %H:%M}"
         subject, body = format_idea(asset, idea, "4H", rates, news.news_line(events, asset, now),
-                                    hist, valid)
+                                    hist, valid, bar_end=bar_end)
         if note:
             body = note + "\n\n" + body
         if extra_donch and last_donch is not None and idea is last_donch[1]:

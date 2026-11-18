@@ -23,6 +23,25 @@ MARKETS = ("forex", "crypto", "us_stock", "eu_stock")
 LABEL = {"forex": "Forex", "crypto": "Cripto", "us_stock": "Ações EUA", "eu_stock": "Ações Europa"}
 
 
+def hrs(eng: Engine, i: int, j: int) -> float:
+    """Horas reais (relógio) entre o fechamento do candle de entrada e o de saída."""
+    return (eng.df["end"].iloc[j] - eng.df["end"].iloc[i]).total_seconds() / 3600
+
+
+def timing(sel: list[dict]) -> dict:
+    """Quanto tempo os acertos levaram até o TP1 e as perdas até o stop."""
+    wins = [x["hours"] for x in sel if x["r"] > 0]
+    loss = [x["hours"] for x in sel if x["r"] < 0]
+    if len(wins) < 10:
+        return {}
+    q = np.percentile(wins, [25, 50, 75])
+    out = {"tp_h25": round(float(q[0]), 1), "tp_h50": round(float(q[1]), 1),
+           "tp_h75": round(float(q[2]), 1), "n_win": len(wins)}
+    if len(loss) >= 10:
+        out["sl_h50"] = round(float(np.median(loss)), 1)
+    return out
+
+
 def trades_for(eng: Engine, asset) -> dict[str, list[dict]]:
     out = {"VARRIDA": [], "VARRIDA_AMPLA": [], "DONCHIAN": [], "FVG": []}
     cost = lambda p: cost_price(asset, p)  # noqa: E731
@@ -41,7 +60,8 @@ def trades_for(eng: Engine, asset) -> dict[str, list[dict]]:
         if res is None:
             break
         out["VARRIDA"].append({"asset": asset.name, "market": asset.market,
-                               "time": tr.time, "r": res[0]})
+                               "time": tr.time, "r": res[0],
+                 "hours": hrs(eng, tr.idx, res[1])})
         busy = res[1]
 
     # VARRIDA AMPLA (extra): só os sinais que a Varrida atual não pega
@@ -58,7 +78,8 @@ def trades_for(eng: Engine, asset) -> dict[str, list[dict]]:
         if res is None:
             break
         out["VARRIDA_AMPLA"].append({"asset": asset.name, "market": asset.market,
-                                     "time": tr.time, "r": res[0]})
+                                     "time": tr.time, "r": res[0],
+                 "hours": hrs(eng, tr.idx, res[1])})
         busy = res[1]
 
     # DONCHIAN (extra, cripto): rompimento de 20 dias a favor do diário
@@ -75,7 +96,8 @@ def trades_for(eng: Engine, asset) -> dict[str, list[dict]]:
         if res is None:
             break
         out["DONCHIAN"].append({"asset": asset.name, "market": asset.market,
-                                "time": tr.time, "r": res[0]})
+                                "time": tr.time, "r": res[0],
+                 "hours": hrs(eng, tr.idx, res[1])})
         busy = res[1]
 
     # FVG: ordem limite; executa se o preço voltar ao meio do FVG
@@ -106,7 +128,8 @@ def trades_for(eng: Engine, asset) -> dict[str, list[dict]]:
         if res is None:
             break
         out["FVG"].append({"asset": asset.name, "market": asset.market,
-                           "time": tr.time, "r": res[0]})
+                           "time": tr.time, "r": res[0],
+                 "hours": hrs(eng, tr.idx, res[1])})
         busy = res[1]
         t += 1
     return out
@@ -148,7 +171,7 @@ def main() -> int:
             s1 = st([x for x in sel if x["time"] < split])
             s2 = st([x for x in sel if x["time"] >= split])
             stats[model][m] = {**clean(s), "avg_1": round(float(s1.get("avg", 0)), 3),
-                               "avg_2": round(float(s2.get("avg", 0)), 3)}
+                               "avg_2": round(float(s2.get("avg", 0)), 3), **timing(sel)}
             name = "**Todos**" if m == "all" else LABEL[m]
             if s["n"] == 0:
                 md.append(f"| {name} | 0 | – | – | – | – | – |")

@@ -1,5 +1,7 @@
 """Scanner ao vivo: roda de hora em hora no GitHub e manda e-mail quando
-um dos 2 modelos aparece num candle de 4h que ACABOU de fechar.
+um modelo APROVADO aparece num candle de 4h que ACABOU de fechar.
+  • Gestão (portfolio.py): até 12 sinais/mês, só ALTA/MÉDIA, sem acumular a mesma aposta,
+    pausa se o mês fechar -6R, relatório mensal com o resultado real
 
   • Bloqueio noturno 00:30–06:00 (Suíça): não faz nada
   • Forex e ações: só dias úteis | Cripto: todos os dias
@@ -22,13 +24,12 @@ import pandas as pd
 import data
 import news
 from alerts import format_idea
-from config import NIGHT_BLOCK, TZ_LOCAL, WATCHLIST
+import portfolio
+from config import BALANCE_CHF, NIGHT_BLOCK, RISK_PCT, TZ_LOCAL, WATCHLIST
 from models import FVG_VALID_BARS, donchian_idea, fvg_idea, sweep_idea, wide_sweep_idea
 from strategy import Engine, fmt
 
 MAX_EMAILS_PER_RUN = 8
-MAX_DONCHIAN_EMAILS = 3  # cripto rompe em bloco: no máximo 3 e-mails, o resto vai listado
-DONCHIAN_MAX_HOLD = 90  # mesmo limite do backtest (90 candles 4h)
 STALE_AFTER = timedelta(hours=2)  # candle fechado há mais que isso = não alerta
 ZRH = ZoneInfo(TZ_LOCAL)
 
@@ -89,7 +90,8 @@ def night_check(idea, h1: pd.DataFrame, bar_end: pd.Timestamp) -> tuple[str, str
     return "ok", note
 
 
-def morning_summary(local: datetime, analyzed: int, found: list, expired: list) -> tuple[str, str]:
+def morning_summary(local: datetime, analyzed: int, found: list, expired: list,
+                    status: str = "") -> tuple[str, str]:
     n = len(found)
     subject = (f"☀️ Análise da manhã {local:%d/%m} — "
                + (f"{n} oportunidade{'s' if n != 1 else ''}" if n else "nenhuma oportunidade"))
@@ -108,6 +110,8 @@ def morning_summary(local: datetime, analyzed: int, found: list, expired: list) 
         for asset, idea, why in expired:
             side = "compra" if idea.direction == "BUY" else "venda"
             lines.append(f"• {asset.name} ({side}): {why}")
+    if status:
+        lines += ["", status]
     lines += ["", "Próximas análises de hoje (fechamento dos candles de 4h):",
               "• Forex: 07:05, 11:05, 15:05, 19:05, 23:05",
               "• Cripto: 09:05, 13:05, 17:05, 21:05",
@@ -115,6 +119,15 @@ def morning_summary(local: datetime, analyzed: int, found: list, expired: list) 
               "• Ações EUA (NYSE): 20:05, 22:05",
               "", "Briefing de notícias: por volta das 08:11."]
     return subject, "\n".join(lines)
+
+
+def _status_text(state: dict, month: str) -> str:
+    opened = portfolio.open_trades(state)
+    txt = portfolio.status_line(state, month)
+    if opened:
+        txt += "\nTrades abertos: " + ", ".join(
+            f"{t['asset']} ({'compra' if t['dir'] == 'BUY' else 'venda'})" for t in opened)
+    return txt
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -149,6 +162,7 @@ def main(argv: list[str] | None = None) -> int:
                             and state.get("_morning") != today)
     if morning:
         print("☀️ Análise da manhã")
+    month = portfolio.month_key(local)
     events = news.load()
     if events is not None:  # salvo junto da memória, para o briefing das 08:30
         with open(os.path.join(os.path.dirname(os.path.abspath(a.state)), "calendar.json"), "w",
@@ -179,6 +193,8 @@ def main(argv: list[str] | None = None) -> int:
             continue
         latest_close[asset.name] = float(eng.c[-1])
         analyzed += 1
+        for t in portfolio.resolve(state, asset, df, now):  # fecha trades que bateram stop/alvo
+            print(f"{asset.name}: trade {t['dir']} [{t['model']}] fechou em {t['outcome']} ({t['r']:+.2f}R)")
         ends = df["end"]
         last = state.get(asset.name)
         new = [t for t in range(eng.n) if last is None or ends.iloc[t] > pd.Timestamp(last)]
@@ -202,28 +218,11 @@ def main(argv: list[str] | None = None) -> int:
                     continue  # Donchian foi pesquisado e aprovado só para cripto
                 hist = stats.get(idea.model, {}).get(asset.market)
                 conf = confidence(hist)
-                if conf == "BAIXA" and idea.model != "VARRIDA":
-                    # modelos extras (FVG, Varrida ampla) só alertam onde o histórico é positivo
-                    print(f"{asset.name}: {idea.model} ignorado (sem vantagem histórica em {asset.market})")
+                if portfolio.tier(idea.model, conf) is None:
+                    # só entra modelo aprovado no backtest (ALTA/MÉDIA); FVG, Varrida ampla e
+                    # qualquer combinação sem vantagem comprovada não alertam
+                    print(f"{asset.name}: {idea.model} ignorado (confiança {conf} em {asset.market})")
                     continue
-                if idea.model == "DONCHIAN":
-                    # igual ao backtest: 1 trade por vez por moeda — só manda outro sinal
-                    # depois que o anterior bateu no stop ou no alvo
-                    opened = state.setdefault("_donchian_open", {})
-                    op = opened.get(asset.name)
-                    if op:
-                        since = pd.Timestamp(op["since"])
-                        after = df[(df["end"] > since) & (df["end"] <= ends.iloc[t])]
-                        if op["dir"] == "BUY":
-                            done = (after["low"] <= op["stop"]).any() or (after["high"] >= op["tp1"]).any()
-                        else:
-                            done = (after["high"] >= op["stop"]).any() or (after["low"] <= op["tp1"]).any()
-                        if done or len(after) >= DONCHIAN_MAX_HOLD:
-                            opened.pop(asset.name)
-                        else:
-                            continue
-                    opened[asset.name] = {"dir": idea.direction, "stop": float(idea.stop),
-                                          "tp1": float(idea.tp1), "since": ends.iloc[t].isoformat()}
                 idea.confidence = conf
                 note = None
                 if morning and ends.iloc[t] < now - STALE_AFTER:
@@ -236,36 +235,70 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{asset.name}: ok (último candle {ends.iloc[-1].tz_convert(TZ_LOCAL):%d/%m %H:%M})")
 
     rates = data.fx_rates(latest_close)
+    fx = state.setdefault("_fx", {})  # guarda a última cotação de cada moeda (para o saldo em CHF)
+    fx.update(rates)
+    rates = dict(fx)
+
+    # ---- gestão: 1 sinal por ativo (o do candle mais recente), melhores primeiro, e as regras
+    # de cota/exposição do portfolio.py. Só o que passar vira e-mail (e fica registrado).
+    best: dict[str, tuple] = {}
+    for x in found:
+        if x[0].name not in best or x[2] > best[x[0].name][2]:
+            best[x[0].name] = x
+    ranked = sorted(best.values(), key=lambda x: (
+        portfolio.tier(x[1].model, x[1].confidence) != "A", -((x[3] or {}).get("avg", 0))))
+    accepted, rejected, status_of = [], [], {}
+    for x in ranked:
+        asset, idea, bar_end, hist, _ = x
+        why = portfolio.admit(state, asset, idea, portfolio.tier(idea.model, idea.confidence), month)
+        if why:
+            print(f"{asset.name}: sinal {idea.model} NÃO enviado — {why}")
+            rejected.append(x)
+            continue
+        portfolio.record(state, asset, idea, bar_end, hist, RISK_PCT[idea.confidence], now)
+        status_of[id(idea)] = portfolio.status_line(state, month)
+        accepted.append(x)
+
     sent = 0
-    donch = [x for x in found if x[1].model == "DONCHIAN"]
-    others = [x for x in found if x[1].model != "DONCHIAN"]
-    send_list = others[:MAX_EMAILS_PER_RUN] + donch[:MAX_DONCHIAN_EMAILS]
-    extra_donch = donch[MAX_DONCHIAN_EMAILS:]
-    last_donch = donch[:MAX_DONCHIAN_EMAILS][-1] if donch else None
-    for asset, idea, bar_end, hist, note in send_list:
+    extra_donch = [x for x in rejected if x[1].model == "DONCHIAN"]
+    last_donch = next((x for x in reversed(accepted) if x[1].model == "DONCHIAN"), None)
+    for asset, idea, bar_end, hist, note in accepted[:MAX_EMAILS_PER_RUN]:
         valid = None
         if idea.order == "LIMITE":
             valid = (bar_end + timedelta(hours=4 * FVG_VALID_BARS)).tz_convert(TZ_LOCAL)
             valid = f"{valid:%d/%m %H:%M}"
         subject, body = format_idea(asset, idea, "4H", rates, news.news_line(events, asset, now),
                                     hist, valid, bar_end=bar_end)
+        head = body.split("\n")
+        head.insert(2, status_of[id(idea)])  # logo abaixo do título e do "Onde operar"
+        body = "\n".join(head)
         if note:
             body = note + "\n\n" + body
         if extra_donch and last_donch is not None and idea is last_donch[1]:
             names = ", ".join(f"{'🟢' if x[1].direction == 'BUY' else '🔴'} {x[0].name}" for x in extra_donch)
-            body += (f"\n\n📋 Outras {len(extra_donch)} criptos também romperam agora (mesma estratégia, "
-                     f"mesma direção do mercado): {names}.\nNão mandei e-mail de cada uma — "
-                     "é quase a mesma aposta. Se quiser, me peça a análise de alguma.")
+            body += (f"\n\n📋 Outras {len(extra_donch)} criptos também romperam agora, mas não mandei "
+                     f"e-mail (já tem aposta parecida aberta ou a cota foi atingida): {names}.")
         print("\n" + "=" * 60 + f"\n[candle 4h fechado em {bar_end.tz_convert(TZ_LOCAL):%a %d/%m %H:%M}]"
               f"\n{subject}\n{body}")
         if not a.dry_run:
             from mailer import send_email
             send_email(subject, body)
             sent += 1
-    print(f"\nSetups: {len(found)} | e-mails enviados: {sent}")
+    found = accepted
+    print(f"\nSetups: {len(best)} | aprovados: {len(accepted)} | e-mails enviados: {sent}")
+
+    # ---- relatório do mês anterior (uma vez, no 1º dia útil de rodada do mês novo)
+    prev = portfolio.month_key(local.replace(day=1) - timedelta(days=1))
+    if state.get("_report_sent") != prev and portfolio.month_trades(state, prev):
+        subject, body = portfolio.monthly_report(state, prev, BALANCE_CHF)
+        print("\n" + "=" * 60 + f"\n{subject}\n{body}")
+        if not a.dry_run:
+            from mailer import send_email
+            send_email(subject, body)
+            state["_report_sent"] = prev
 
     if morning:
-        subject, body = morning_summary(local, analyzed, found, expired)
+        subject, body = morning_summary(local, analyzed, found, expired, _status_text(state, month))
         print("\n" + "=" * 60 + f"\n{subject}\n{body}")
         if not a.dry_run:
             from mailer import send_email

@@ -4,8 +4,13 @@ from __future__ import annotations
 
 import math
 
-from config import BALANCE_USD, RISK_PCT, Asset
+from config import BALANCE_CHF, FALLBACK_CHF_USD, RISK_PCT, Asset
 from strategy import Signal, fmt
+
+
+def chf_usd(rates: dict[str, float]) -> float:
+    """Quantos USD vale 1 franco suíço (o saldo da conta é em CHF)."""
+    return rates.get("CHF") or FALLBACK_CHF_USD
 
 
 def pip_size(asset: Asset) -> float:
@@ -15,7 +20,7 @@ def pip_size(asset: Asset) -> float:
 def position(asset: Asset, sig: Signal, rates: dict[str, float]) -> tuple[str, float, float]:
     """Retorna (texto da posição, risco real em USD, % do saldo)."""
     pct = RISK_PCT[sig.confidence]
-    risk_usd = BALANCE_USD * pct / 100
+    risk_usd = BALANCE_CHF * chf_usd(rates) * pct / 100
     to_usd = rates.get(asset.currency)
     if to_usd is None:
         return "⚠️ sem cotação da moeda para calcular — confira manualmente", 0.0, pct
@@ -66,7 +71,7 @@ def format_alert(asset: Asset, sig: Signal, tf: str, rates: dict[str, float],
         f"Stop:      {fmt(sig.stop)}  ({_dist(asset, sig.entry, sig.stop)})",
         f"TP1:       {fmt(sig.tp1)}  ({_dist(asset, sig.entry, sig.tp1)}) → R:R 1:{sig.rr1:.1f}{tp1_note}",
         f"TP2:       {fmt(sig.tp2)}  ({_dist(asset, sig.entry, sig.tp2)}) → R:R 1:{sig.rr2:.1f}",
-        f"Posição:   {pos_txt}  → risco {real_risk:.0f} USD ({pct:g}%)",
+        f"Posição:   {pos_txt}  → risco {real_risk / chf_usd(rates):.0f} CHF ({pct:g}%)",
         "",
         "Por quê:",
         *[f"• {r}" for r in sig.reasons],
@@ -158,7 +163,7 @@ def format_idea(asset: Asset, idea, tf: str, rates: dict[str, float], news_line:
         f"Stop:      {fmt(idea.stop)}  ({_dist(asset, idea.entry, idea.stop)})",
         f"TP1:       {fmt(idea.tp1)}  ({_dist(asset, idea.entry, idea.tp1)}) → R:R 1:{idea.rr1:.1f}",
         f"TP2:       {fmt(idea.tp2)}  ({_dist(asset, idea.entry, idea.tp2)}) → R:R 1:{idea.rr2:.1f}",
-        f"Posição:   {pos_txt}  → risco {real_risk:.0f} USD ({pct:g}%)",
+        f"Posição:   {pos_txt}  → risco {real_risk / chf_usd(rates):.0f} CHF ({pct:g}%)",
         *timing_lines(hist, bar_end, idea.rr1),
         "",
         "Por quê:",

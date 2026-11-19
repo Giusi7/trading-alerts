@@ -1,0 +1,78 @@
+"""Teste rápido das regras de gestão (rode: python tests/test_portfolio.py)."""
+import os
+import sys
+from types import SimpleNamespace as NS
+
+import pandas as pd
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
+import portfolio as pf  # noqa: E402
+
+M = "2026-11"
+fx = lambda n: NS(name=n, market="forex", currency="USD")  # noqa: E731
+idea = lambda d="BUY", rr=3.0, model="VARRIDA": NS(direction=d, rr1=rr, model=model, entry=1.1,  # noqa: E731
+                                                   stop=1.09, tp1=1.13, confidence="ALTA")
+
+
+def add(state, asset, d, model="VARRIDA", opened=M + "-05T10:00:00+00:00"):
+    t = pf.record(state, asset, idea(d, model=model), pd.Timestamp("2026-11-05 10:00", tz="UTC"), None, 1.5,
+                  pd.Timestamp(opened))
+    return t
+
+
+# aprovação por modelo/confiança
+assert pf.tier("VARRIDA", "ALTA") == "A" and pf.tier("DONCHIAN", "MÉDIA") == "B"
+assert pf.tier("FVG", "ALTA") is None and pf.tier("VARRIDA_AMPLA", "MÉDIA") is None
+assert pf.tier("VARRIDA", "BAIXA") is None
+
+# exposição: EUR/USD compra + AUD/USD compra = ambos vendidos em USD -> bloqueia
+s = {}
+add(s, fx("EUR/USD"), "BUY")
+assert pf.conflict(s, fx("AUD/USD"), "BUY")  # mesma aposta contra o dólar
+assert pf.conflict(s, fx("EUR/USD"), "SELL")  # mesmo ativo aberto
+assert pf.conflict(s, fx("USD/CAD"), "BUY") is None  # USD comprado: oposto, ok
+assert pf.conflict(s, fx("EUR/CHF"), "SELL") is None  # EUR vendido x EUR comprado: oposto
+
+# limite de trades abertos
+s = {}
+for n, d in (("EUR/USD", "BUY"), ("USD/JPY", "BUY"), ("GBP/CHF", "SELL"), ("AUD/CAD", "BUY")):
+    add(s, fx(n), d)
+assert "abertos" in pf.conflict(s, fx("NZD/JPY"), "BUY")
+
+# cota mensal
+s = {}
+for i in range(8):
+    add(s, NS(name=f"X{i}/Y{i}", market="forex", currency="USD"), "BUY")
+    s["_trades"][-1]["status"] = "closed"
+    s["_trades"][-1]["r"] = 0.1
+    s["_trades"][-1]["closed"] = M + "-06"
+assert "MÉDIA" in pf.admit(s, fx("EUR/USD"), idea(model="DONCHIAN"), "B", M)  # 8 enviados: sem vaga MÉDIA
+assert pf.admit(s, fx("EUR/USD"), idea(), "A", M) is None  # ALTA ainda cabe
+for i in range(8, 12):
+    add(s, NS(name=f"X{i}/Y{i}", market="forex", currency="USD"), "BUY")
+    s["_trades"][-1]["status"] = "closed"; s["_trades"][-1]["r"] = 0.1; s["_trades"][-1]["closed"] = M + "-07"  # noqa: E702
+assert "cota" in pf.admit(s, fx("EUR/USD"), idea(rr=2.0), "A", M)  # 12 enviados, R:R < 2.5
+assert pf.admit(s, fx("EUR/USD"), idea(rr=3.0), "A", M) is None  # muito bom: passa do limite
+
+# pausa depois de -6R
+s = {}
+for i in range(4):
+    add(s, NS(name=f"X{i}/Y{i}", market="forex", currency="USD"), "BUY")
+    s["_trades"][-1].update(status="closed", r=-1.6, closed=M + "-08")
+assert "pausa" in pf.admit(s, fx("EUR/USD"), idea(), "A", M)
+
+# acompanhamento: stop, TP1 e tempo (mesmas regras do backtest)
+asset = NS(name="EUR/USD", market="forex", currency="USD")
+ends = pd.date_range("2026-11-05 14:00", periods=5, freq="4h", tz="UTC")
+df = pd.DataFrame({"end": ends, "high": [1.105, 1.10, 1.131, 1.10, 1.10],
+                   "low": [1.095, 1.095, 1.095, 1.08, 1.095], "close": [1.1] * 5})
+s = {}
+add(s, asset, "BUY")  # entrada 1.10, stop 1.09, tp1 1.13; since = 2026-11-05 10:00
+done = pf.resolve(s, asset, df, pd.Timestamp("2026-11-06", tz="UTC"))
+assert done and done[0]["outcome"] == "TP1" and 2.9 < done[0]["r"] < 3.0, done  # 3R - custo
+df2 = df.copy(); df2.loc[0, "low"] = 1.085  # noqa: E702  (bate o stop no 1º candle)
+s = {}
+add(s, asset, "BUY")
+d2 = pf.resolve(s, asset, df2, pd.Timestamp("2026-11-06", tz="UTC"))
+assert d2[0]["outcome"] == "STOP" and d2[0]["r"] < -1.0
+print("portfolio: todos os testes passaram")

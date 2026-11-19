@@ -1,0 +1,167 @@
+"""Gestão dos sinais: cota mensal, exposição, acompanhamento dos resultados e relatório.
+
+Regras (pedidas pelo dono da conta):
+  • Só alerta modelos com vantagem comprovada no backtest (confiança ALTA ou MÉDIA).
+    FVG e Varrida ampla não alertam mais.
+  • Até MONTHLY_LIMIT (12) sinais por mês; MÉDIA só até o MEDIA_UNTIL-ésimo. Depois do
+    limite, só ALTA com R:R mínimo de 1:2.5.
+  • Sem acumular a mesma aposta: 1 trade por ativo, 1 por moeda/direção no forex,
+    no máximo MAX_OPEN_TRADES abertos (e MAX_OPEN_CRYPTO criptos).
+  • Se o mês já fechou -6R, pausa os alertas até o mês seguinte.
+  • Cada sinal enviado é acompanhado até o stop/alvo, com as mesmas regras do backtest
+    (saída no TP1, custos descontados), para comparar o resultado real com o histórico.
+"""
+
+from __future__ import annotations
+
+import pandas as pd
+
+from config import (BEYOND_LIMIT_MIN_RR, MAX_OPEN_CRYPTO, MAX_OPEN_TRADES, MEDIA_UNTIL,
+                    MONTH_STOP_R, MONTHLY_LIMIT)
+from research import cost_price
+
+APPROVED_MODELS = {"VARRIDA", "DONCHIAN"}
+MAX_HOLD = 90  # candles de 4h (igual ao backtest)
+KEEP_TRADES = 400
+
+
+def month_key(ts) -> str:
+    return f"{ts:%Y-%m}"
+
+
+def tier(model: str, conf: str | None) -> str | None:
+    """'A' (ALTA), 'B' (MÉDIA) ou None (não alerta)."""
+    if model not in APPROVED_MODELS:
+        return None
+    return {"ALTA": "A", "MÉDIA": "B"}.get(conf or "")
+
+
+# ---------------------------------------------------------------- exposição
+def exposure(asset_name: str, direction: str) -> dict[str, int]:
+    """EUR/USD COMPRA = comprado em EUR (+1) e vendido em USD (-1)."""
+    base, quote = asset_name.split("/")
+    s = 1 if direction == "BUY" else -1
+    return {base: s, quote: -s}
+
+
+def open_trades(state: dict) -> list[dict]:
+    return [t for t in state.get("_trades", []) if t["status"] == "open"]
+
+
+def conflict(state: dict, asset, direction: str) -> str | None:
+    opened = open_trades(state)
+    if any(t["asset"] == asset.name for t in opened):
+        return "já há trade aberto neste ativo"
+    if len(opened) >= MAX_OPEN_TRADES:
+        return f"já há {len(opened)} trades abertos (limite {MAX_OPEN_TRADES})"
+    if asset.market == "forex":
+        new = exposure(asset.name, direction)
+        for t in opened:
+            if t["market"] != "forex":
+                continue
+            for ccy, sign in exposure(t["asset"], t["dir"]).items():
+                if new.get(ccy) == sign:
+                    lado = "comprada" if sign > 0 else "vendida"
+                    return f"já há posição {lado} em {ccy} ({t['asset']}): seria a mesma aposta"
+    if asset.market == "crypto" and sum(t["market"] == "crypto" for t in opened) >= MAX_OPEN_CRYPTO:
+        return f"já há {MAX_OPEN_CRYPTO} criptos abertas (se movem em bloco)"
+    return None
+
+
+# ---------------------------------------------------------------- cota do mês
+def month_trades(state: dict, month: str, field: str = "opened") -> list[dict]:
+    return [t for t in state.get("_trades", []) if (t.get(field) or "").startswith(month)]
+
+
+def month_realized_r(state: dict, month: str) -> float:
+    return sum(t["r"] for t in month_trades(state, month, "closed") if t.get("r") is not None)
+
+
+def admit(state: dict, asset, idea, tr: str, month: str) -> str | None:
+    """None = pode enviar; texto = motivo de não enviar."""
+    realized = month_realized_r(state, month)
+    if realized <= MONTH_STOP_R:
+        return f"pausa do mês: já fechou {realized:+.1f}R (limite {MONTH_STOP_R:+.0f}R)"
+    n = len(month_trades(state, month))
+    if tr == "B" and n >= MEDIA_UNTIL:
+        return f"cota: sinais MÉDIA só até o {MEDIA_UNTIL}º do mês (já enviei {n})"
+    if tr == "A" and n >= MONTHLY_LIMIT and idea.rr1 < BEYOND_LIMIT_MIN_RR:
+        return (f"cota: já enviei {n} sinais no mês; depois de {MONTHLY_LIMIT} só ALTA com "
+                f"R:R ≥ 1:{BEYOND_LIMIT_MIN_RR:g} (este tem 1:{idea.rr1:.1f})")
+    return conflict(state, asset, idea.direction)
+
+
+def status_line(state: dict, month: str) -> str:
+    n = len(month_trades(state, month))  # já inclui o sinal que está sendo enviado
+    closed = [t for t in month_trades(state, month, "closed") if t.get("r") is not None]
+    w = sum(t["r"] > 0 for t in closed)
+    res = f"{month_realized_r(state, month):+.1f}R ({w} ganhos, {len(closed) - w} perdas)" if closed \
+        else "ainda sem trades fechados"
+    return f"📊 Sinal {n} de {MONTHLY_LIMIT} do mês · resultado do mês: {res}"
+
+
+# ---------------------------------------------------------------- acompanhamento
+def record(state: dict, asset, idea, bar_end, hist, risk_pct: float, now) -> dict:
+    t = {"asset": asset.name, "market": asset.market, "model": idea.model, "dir": idea.direction,
+         "entry": float(idea.entry), "stop": float(idea.stop), "tp1": float(idea.tp1),
+         "rr1": round(float(idea.rr1), 2), "risk_pct": risk_pct,
+         "since": pd.Timestamp(bar_end).isoformat(), "opened": pd.Timestamp(now).isoformat(),
+         "status": "open", "r": None, "closed": None, "outcome": None}
+    trades = state.setdefault("_trades", [])
+    trades.append(t)
+    del trades[:-KEEP_TRADES]
+    return t
+
+
+def resolve(state: dict, asset, df: pd.DataFrame, now) -> list[dict]:
+    """Fecha os trades abertos deste ativo que bateram no stop/alvo. Mesmas regras do backtest:
+    saída total no TP1, stop primeiro se o mesmo candle tocar os dois, custos descontados."""
+    done = []
+    for t in state.get("_trades", []):
+        if t["status"] != "open" or t["asset"] != asset.name:
+            continue
+        after = df[df["end"] > pd.Timestamp(t["since"])]
+        bull = t["dir"] == "BUY"
+        risk = abs(t["entry"] - t["stop"])
+        cost = cost_price(asset, t["entry"]) / risk
+        out = None
+        for j, (hi, lo, cl, end) in enumerate(zip(after["high"], after["low"], after["close"], after["end"])):
+            if (bull and lo <= t["stop"]) or (not bull and hi >= t["stop"]):
+                out = ("STOP", -1.0 - cost, end)
+            elif (bull and hi >= t["tp1"]) or (not bull and lo <= t["tp1"]):
+                out = ("TP1", abs(t["tp1"] - t["entry"]) / risk - cost, end)
+            elif j + 1 >= MAX_HOLD:
+                r = ((cl - t["entry"]) if bull else (t["entry"] - cl)) / risk
+                out = ("TEMPO", r - cost, end)
+            if out:
+                break
+        if out:
+            t["status"], t["outcome"], t["r"] = "closed", out[0], round(out[1], 3)
+            t["closed"] = pd.Timestamp(out[2]).isoformat()
+            done.append(t)
+    return done
+
+
+# ---------------------------------------------------------------- relatório mensal
+def monthly_report(state: dict, month: str, balance_chf: float) -> tuple[str, str]:
+    sent = month_trades(state, month)
+    closed = [t for t in month_trades(state, month, "closed") if t.get("r") is not None]
+    still = [t for t in sent if t["status"] == "open"]
+    total_r = sum(t["r"] for t in closed)
+    pct = sum(t["r"] * t["risk_pct"] for t in closed)
+    w = [t for t in closed if t["r"] > 0]
+    lines = [f"📊 RELATÓRIO DO MÊS — {month}", "",
+             f"Sinais enviados: {len(sent)} de {MONTHLY_LIMIT}",
+             f"Trades fechados: {len(closed)} ({len(w)} ganhos, {len(closed) - len(w)} perdas)",
+             f"Resultado: {total_r:+.2f}R  ≈ {pct:+.1f}% da conta "
+             f"(≈ {balance_chf * pct / 100:+.0f} CHF sobre {balance_chf:.0f} CHF)",
+             f"Ainda abertos: {len(still)}", ""]
+    for t in sent:
+        r = f"{t['r']:+.2f}R ({t['outcome']})" if t["r"] is not None else "aberto"
+        side = "compra" if t["dir"] == "BUY" else "venda"
+        lines.append(f"• {t['asset']} {side} [{t['model']}] — {r}")
+    lines += ["", "Lembrete: no backtest cerca de 1 em cada 3 meses fecha negativo. Um mês ruim não",
+              "prova que o sistema falhou — o que vale é o resultado acumulado de vários meses.",
+              "", "Ferramenta de apoio — não é garantia de resultado."]
+    sign = "positivo" if total_r > 0 else "negativo" if total_r < 0 else "zerado"
+    return f"📊 Relatório {month} — {total_r:+.1f}R ({sign})", "\n".join(lines)

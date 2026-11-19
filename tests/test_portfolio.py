@@ -75,4 +75,16 @@ s = {}
 add(s, asset, "BUY")
 d2 = pf.resolve(s, asset, df2, pd.Timestamp("2026-11-06", tz="UTC"))
 assert d2[0]["outcome"] == "STOP" and d2[0]["r"] < -1.0
+
+# memória antiga: Donchian aberto migra, conta para exposição mas não para a cota
+s = {"_donchian_open": {"FIL/USD": {"dir": "SELL", "stop": 0.61, "tp1": 0.50, "since": "2026-11-18T16:00:00+00:00"}}}
+pf.migrate_legacy(s)
+assert "_donchian_open" not in s and len(pf.open_trades(s)) == 1
+assert pf.conflict(s, NS(name="FIL/USD", market="crypto", currency="USD"), "SELL")
+assert len(pf.month_trades(s, M)) == 0
+fil = NS(name="FIL/USD", market="crypto", currency="USD")
+dfl = pd.DataFrame({"end": pd.date_range("2026-11-18 20:00", periods=2, freq="4h", tz="UTC"),
+                    "high": [0.62, 0.55], "low": [0.55, 0.50], "close": [0.58, 0.52]})
+dl = pf.resolve(s, fil, dfl, pd.Timestamp("2026-11-20", tz="UTC"))
+assert dl and dl[0]["outcome"] == "STOP" and dl[0]["r"] is None  # 0.62 >= stop 0.61
 print("portfolio: todos os testes passaram")

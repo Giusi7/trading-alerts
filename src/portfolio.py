@@ -25,6 +25,16 @@ MAX_HOLD = 90  # candles de 4h (igual ao backtest)
 KEEP_TRADES = 400
 
 
+def migrate_legacy(state: dict) -> None:
+    """Passa os Donchian abertos da memória antiga (_donchian_open) para o acompanhamento novo.
+    Contam para exposição, mas não para a cota do mês (foram enviados antes das regras novas)."""
+    for name, op in list(state.pop("_donchian_open", {}).items()):
+        state.setdefault("_trades", []).append({
+            "asset": name, "market": "crypto", "model": "DONCHIAN", "dir": op["dir"], "entry": None,
+            "stop": op["stop"], "tp1": op["tp1"], "rr1": None, "risk_pct": 0.5, "since": op["since"],
+            "opened": "", "status": "open", "r": None, "closed": None, "outcome": None})
+
+
 def month_key(ts) -> str:
     return f"{ts:%Y-%m}"
 
@@ -122,21 +132,23 @@ def resolve(state: dict, asset, df: pd.DataFrame, now) -> list[dict]:
             continue
         after = df[df["end"] > pd.Timestamp(t["since"])]
         bull = t["dir"] == "BUY"
-        risk = abs(t["entry"] - t["stop"])
-        cost = cost_price(asset, t["entry"]) / risk
+        legacy = t.get("entry") is None  # veio da memória antiga: acompanha, mas sem calcular R
+        risk = None if legacy else abs(t["entry"] - t["stop"])
+        cost = 0.0 if legacy else cost_price(asset, t["entry"]) / risk
         out = None
         for j, (hi, lo, cl, end) in enumerate(zip(after["high"], after["low"], after["close"], after["end"])):
             if (bull and lo <= t["stop"]) or (not bull and hi >= t["stop"]):
-                out = ("STOP", -1.0 - cost, end)
+                out = ("STOP", None if legacy else -1.0 - cost, end)
             elif (bull and hi >= t["tp1"]) or (not bull and lo <= t["tp1"]):
-                out = ("TP1", abs(t["tp1"] - t["entry"]) / risk - cost, end)
+                out = ("TP1", None if legacy else abs(t["tp1"] - t["entry"]) / risk - cost, end)
             elif j + 1 >= MAX_HOLD:
-                r = ((cl - t["entry"]) if bull else (t["entry"] - cl)) / risk
-                out = ("TEMPO", r - cost, end)
+                r = None if legacy else (((cl - t["entry"]) if bull else (t["entry"] - cl)) / risk) - cost
+                out = ("TEMPO", r, end)
             if out:
                 break
         if out:
-            t["status"], t["outcome"], t["r"] = "closed", out[0], round(out[1], 3)
+            t["status"], t["outcome"] = "closed", out[0]
+            t["r"] = None if out[1] is None else round(out[1], 3)
             t["closed"] = pd.Timestamp(out[2]).isoformat()
             done.append(t)
     return done
@@ -157,7 +169,8 @@ def monthly_report(state: dict, month: str, balance_chf: float) -> tuple[str, st
              f"(≈ {balance_chf * pct / 100:+.0f} CHF sobre {balance_chf:.0f} CHF)",
              f"Ainda abertos: {len(still)}", ""]
     for t in sent:
-        r = f"{t['r']:+.2f}R ({t['outcome']})" if t["r"] is not None else "aberto"
+        r = (f"{t['r']:+.2f}R ({t['outcome']})" if t["r"] is not None
+             else "aberto" if t["status"] == "open" else t["outcome"])
         side = "compra" if t["dir"] == "BUY" else "venda"
         lines.append(f"• {t['asset']} {side} [{t['model']}] — {r}")
     lines += ["", "Lembrete: no backtest cerca de 1 em cada 3 meses fecha negativo. Um mês ruim não",

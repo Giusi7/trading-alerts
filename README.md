@@ -16,6 +16,18 @@ rompimento com fechamento de candle 4h, FVG).
 4. ⏳ Briefing de notícias 08:30 (tarefa agendada do Claude)
 5. ⏳ Uso em paper trading e ajustes
 
+## Gestão dos sinais (`src/portfolio.py`)
+Qualidade antes de quantidade. Saldo da conta demo: 2700 CHF (`BALANCE_CHF` em `src/config.py`).
+- **Só modelos aprovados no backtest:** Varrida de liquidez (forex e ações Europa) = ALTA, risco 1,5%;
+  Donchian em cripto = MÉDIA, risco 0,5%. FVG, Varrida ampla e confiança BAIXA não alertam mais.
+- **Até 12 sinais por mês.** MÉDIA só até o 8º; depois do 12º só ALTA com R:R ≥ 1:2.5.
+- **Sem apostas repetidas:** 1 trade por ativo, 1 por moeda/direção no forex (EUR/USD e AUD/USD
+  comprados = mesma aposta contra o dólar), no máximo 4 abertos (3 criptos).
+- **Pausa do mês** se os trades fechados somarem -6R.
+- **Resultado real:** cada sinal é acompanhado até o stop/TP1 (regras do backtest, saída no TP1,
+  custos descontados) e o 1º dia do mês seguinte chega um relatório em R e em CHF.
+- Teste das regras: `python tests/test_portfolio.py`.
+
 ## Segredos necessários (GitHub → Settings → Secrets and variables → Actions)
 | Nome | Valor |
 |---|---|

@@ -163,6 +163,7 @@ def main(argv: list[str] | None = None) -> int:
     if morning:
         print("☀️ Análise da manhã")
     month = portfolio.month_key(local)
+    portfolio.migrate_legacy(state)
     events = news.load()
     if events is not None:  # salvo junto da memória, para o briefing das 08:30
         with open(os.path.join(os.path.dirname(os.path.abspath(a.state)), "calendar.json"), "w",

@@ -7,7 +7,7 @@ Regras (pedidas pelo dono da conta):
     limite, só ALTA com R:R mínimo de 1:2.5.
   • Sem acumular a mesma aposta: 1 trade por ativo, 1 por moeda/direção no forex,
     no máximo MAX_OPEN_TRADES abertos (e MAX_OPEN_CRYPTO criptos).
-  • Se o mês já fechou -6R, pausa os alertas até o mês seguinte.
+  • Se o mês já fechou -5R (≈ -10% com risco de 2%), pausa os alertas até o mês seguinte.
   • Cada sinal enviado é acompanhado até o stop/alvo, com as mesmas regras do backtest
     (saída no TP1, custos descontados), para comparar o resultado real com o histórico.
 """

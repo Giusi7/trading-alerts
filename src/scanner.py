@@ -1,7 +1,7 @@
 """Scanner ao vivo: roda de hora em hora no GitHub e manda e-mail quando
 um modelo APROVADO aparece num candle de 4h que ACABOU de fechar.
   • Gestão (portfolio.py): até 12 sinais/mês, só ALTA/MÉDIA, sem acumular a mesma aposta,
-    pausa se o mês fechar -6R, relatório mensal com o resultado real
+    pausa se o mês fechar -5R, relatório mensal com o resultado real
 
   • Bloqueio noturno 00:30–06:00 (Suíça): não faz nada
   • Forex e ações: só dias úteis | Cripto: todos os dias

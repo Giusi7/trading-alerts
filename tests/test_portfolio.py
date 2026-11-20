@@ -54,7 +54,7 @@ for i in range(8, 12):
 assert "cota" in pf.admit(s, fx("EUR/USD"), idea(rr=2.0), "A", M)  # 12 enviados, R:R < 2.5
 assert pf.admit(s, fx("EUR/USD"), idea(rr=3.0), "A", M) is None  # muito bom: passa do limite
 
-# pausa depois de -6R
+# pausa depois de -5R
 s = {}
 for i in range(4):
     add(s, NS(name=f"X{i}/Y{i}", market="forex", currency="USD"), "BUY")

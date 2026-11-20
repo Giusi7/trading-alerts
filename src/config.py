@@ -11,19 +11,19 @@ from dataclasses import dataclass, field
 BALANCE_CHF = 2700.0  # saldo da conta demo, em francos suíços
 FALLBACK_CHF_USD = 1.18  # só usado se ainda não houver cotação USD/CHF salva
 
-# Risco por trade conforme a confiança (% do saldo). Teto: 1,5%.
+# Risco por trade conforme a confiança (% do saldo). Teto: 2%.
 RISK_PCT = {
     "BAIXA": 0.25,  # não é mais enviado (sem vantagem comprovada)
     "MÉDIA": 0.5,
-    "ALTA": 1.5,  # só a Varrida em forex/ações Europa (+0.34R / +0.23R no backtest)
-    "MUITO ALTA": 1.5,  # teto máximo
+    "ALTA": 2.0,  # só a Varrida em forex/ações Europa (+0.34R / +0.23R no backtest)
+    "MUITO ALTA": 2.0,  # teto máximo (não é usado hoje)
 }
 
 # ---------------------------------------------------------------- gestão dos sinais
 MONTHLY_LIMIT = 12  # máximo de sinais por mês (qualidade > quantidade)
 MEDIA_UNTIL = 8  # sinais MÉDIA só até o 8º do mês: sobram 4 vagas para os ALTA
 BEYOND_LIMIT_MIN_RR = 2.5  # depois dos 12: só ALTA com R:R mínimo de 1:2.5
-MONTH_STOP_R = -6.0  # perdeu 6R no mês (fechados)? pausa os alertas até o mês seguinte
+MONTH_STOP_R = -5.0  # perdeu 5R no mês (fechados, ≈ -10%)? pausa os alertas até o mês seguinte
 MAX_OPEN_TRADES = 4  # trades abertos ao mesmo tempo (soma dos riscos fica limitada)
 MAX_OPEN_CRYPTO = 3  # cripto se move em bloco
 

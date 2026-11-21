@@ -195,7 +195,8 @@ def main(argv: list[str] | None = None) -> int:
         latest_close[asset.name] = float(eng.c[-1])
         analyzed += 1
         for t in portfolio.resolve(state, asset, df, now):  # fecha trades que bateram stop/alvo
-            print(f"{asset.name}: trade {t['dir']} [{t['model']}] fechou em {t['outcome']} ({t['r']:+.2f}R)")
+            r_txt = "R não calculado (trade da memória antiga)" if t["r"] is None else f"{t['r']:+.2f}R"
+            print(f"{asset.name}: trade {t['dir']} [{t['model']}] fechou em {t['outcome']} ({r_txt})")
         ends = df["end"]
         last = state.get(asset.name)
         new = [t for t in range(eng.n) if last is None or ends.iloc[t] > pd.Timestamp(last)]

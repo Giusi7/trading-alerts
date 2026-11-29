@@ -17,7 +17,7 @@ rompimento com fechamento de candle 4h, FVG).
 5. ⏳ Uso em paper trading e ajustes
 
 ## Gestão dos sinais (`src/portfolio.py`)
-Qualidade antes de quantidade. Saldo da conta demo: 2700 CHF (`BALANCE_CHF` em `src/config.py`).
+Qualidade antes de quantidade. Saldo da conta demo: 2000 CHF (`BALANCE_CHF` em `src/config.py`).
 - **Só modelos aprovados no backtest:** Varrida de liquidez (forex e ações Europa) = ALTA, risco 2%;
   Donchian em cripto = MÉDIA, risco 0,5%. FVG, Varrida ampla e confiança BAIXA não alertam mais.
 - **Até 12 sinais por mês.** MÉDIA só até o 8º; depois do 12º só ALTA com R:R ≥ 1:2.5.

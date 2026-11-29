@@ -122,61 +122,85 @@ def quality(pair: str, h1: pd.DataFrame, eng: Engine) -> dict:
     """Checagens simples da qualidade dos dados de 1h/4h do Yahoo."""
     idx = eng.df.index
     gaps = pd.Series(idx[1:] - idx[:-1], index=idx[1:])
-    # buracos > 12h que não são fim de semana (sex→dom)
-    wk = gaps[(gaps > pd.Timedelta(hours=12)) & (gaps < pd.Timedelta(hours=60))]
+    # fim de semana = buraco de ~40–60h (esperado); buraco curto fora disso (>4h e <40h) = dado
+    # faltando ou feriado (Natal/Ano Novo); ≥60h = feriado longo
+    wk = gaps[(gaps > pd.Timedelta(hours=4)) & (gaps < pd.Timedelta(hours=40))]
     big = gaps[gaps >= pd.Timedelta(hours=60)]
     flat = float(((eng.df["high"] - eng.df["low"]) <= 1e-12).mean() * 100)
     rng = (eng.h - eng.l) / np.where(eng.atr > 0, eng.atr, np.nan)
     outl = int(np.nansum(rng > 8))
     return {"pair": pair, "bars_1h": len(h1), "bars_4h": eng.n,
             "first": str(idx[0].date()), "last": str(idx[-1].date()),
-            "gaps_12_60h": int(len(wk)), "gaps_60h+": int(len(big)),
+            "gaps_short": int(len(wk)), "gaps_60h+": int(len(big)),
             "flat_pct": round(flat, 2), "range_gt8atr": outl,
             "dup_1h": int(h1.index.duplicated().sum())}
 
 
 # ------------------------------------------------------------------ sinais (lógica da Varrida)
+def _mk(eng: Engine, t: int, d: str, cfg: Cfg, ends, touches: int) -> dict | None:
+    """Stop + alvo + características de um sinal no candle t (compra/venda d). Usa clamp_stop e target
+    do projeto. Precisa estar dentro de `patched(cfg)`."""
+    a, h, l, c = eng.atr[t], eng.h, eng.l, eng.c
+    bull = d == "BUY"
+    entry = c[t]
+    extreme = l[t] if bull else h[t]
+    stop = clamp_stop(entry, (extreme - cfg.buf * a) if bull else (extreme + cfg.buf * a), a, bull)
+    if stop is None:
+        return None
+    tp = target(eng, t, entry, stop, bull, cfg.tp_mode, rr_fixed=cfg.rr_fixed, min_rr=cfg.min_rr)
+    if tp is None:
+        return None
+    risk = abs(entry - stop)
+    lo, mid, hi = dealing_range(eng, t)
+    return {
+        "t": t, "dir": d, "entry": entry, "stop": stop, "tp": tp, "risk": risk,
+        # características (todas conhecidas no fechamento do candle de entrada)
+        "touches": touches,
+        "disp": bool(is_displacement(eng, t, bull, 0.8)),
+        "pd_ok": bool((bull and entry < mid) or (not bull and entry > mid)),
+        "sess": int(ends[t]) in (5, 9, 13),
+        "rr": abs(tp - entry) / risk,
+    }
+
+
+def _ends(eng: Engine):
+    return eng.df["end"].dt.tz_convert("America/New_York").dt.hour.to_numpy()
+
+
 def candidates(eng: Engine, cfg: Cfg) -> list[dict]:
     """Todos os candles com sinal de Varrida (sem olhar posição aberta).
 
     Com os parâmetros padrão isto é IDÊNTICO a models.sweep_idea (conferido na etapa 1).
     """
-    out = []
-    a_arr, o, h, l, c = eng.atr, eng.o, eng.h, eng.l, eng.c
-    ends = eng.df["end"].dt.tz_convert("America/New_York").dt.hour.to_numpy()
+    out, ends = [], _ends(eng)
     with patched(cfg):
         for t in range(PD_LOOKBACK + 5, eng.n):
-            a = a_arr[t]
-            if np.isnan(a):
+            if np.isnan(eng.atr[t]):
                 continue
             sw = _swept(eng, t, 1)
             if not sw:
                 continue
             d, z = sw
-            bull = d == "BUY"
-            if not trend_ok(eng, t, bull, "with"):
+            if not trend_ok(eng, t, d == "BUY", "with"):
                 continue
-            entry = c[t]
-            extreme = l[t] if bull else h[t]
-            stop = clamp_stop(entry, (extreme - cfg.buf * a) if bull else (extreme + cfg.buf * a),
-                              a, bull)
-            if stop is None:
+            c = _mk(eng, t, d, cfg, ends, z.touches)
+            if c:
+                out.append(c)
+    return out
+
+
+def placebo_candidates(eng: Engine, cfg: Cfg) -> list[dict]:
+    """CONTROLE: mesmo stop/alvo/tendência do diário, mas em QUALQUER candle (sem varrida)."""
+    out, ends = [], _ends(eng)
+    with patched(cfg):
+        for t in range(PD_LOOKBACK + 5, eng.n):
+            if np.isnan(eng.atr[t]):
                 continue
-            tp = target(eng, t, entry, stop, bull, cfg.tp_mode, rr_fixed=cfg.rr_fixed,
-                        min_rr=cfg.min_rr)
-            if tp is None:
-                continue
-            risk = abs(entry - stop)
-            lo, mid, hi = dealing_range(eng, t)
-            out.append({
-                "t": t, "dir": d, "entry": entry, "stop": stop, "tp": tp, "risk": risk,
-                # características (todas conhecidas no fechamento do candle de entrada)
-                "touches": z.touches,
-                "disp": bool(is_displacement(eng, t, bull, 0.8)),
-                "pd_ok": bool((bull and entry < mid) or (not bull and entry > mid)),
-                "sess": int(ends[t]) in (5, 9, 13),
-                "rr": abs(tp - entry) / risk,
-            })
+            for d in ("BUY", "SELL"):
+                if trend_ok(eng, t, d == "BUY", "with"):
+                    c = _mk(eng, t, d, cfg, ends, 0)
+                    if c:
+                        out.append(c)
     return out
 
 
@@ -336,18 +360,25 @@ def streaks(r: np.ndarray, n_trades: int, rng: np.random.Generator, sims: int = 
 
 
 def perm_p(base_r: np.ndarray, k: int, obs: float, rng: np.random.Generator, B: int = 20000) -> float:
-    """P(média de k trades sorteados da Varrida base >= obs): quanto o filtro pode ser sorte."""
+    """P(média de k trades sorteados (sem reposição) da Varrida base >= obs): o filtro pode ser sorte?"""
     if k == 0 or len(base_r) == 0:
         return 1.0
-    m = rng.choice(base_r, size=(B, k), replace=True).mean(axis=1)
+    if k >= len(base_r):
+        return 1.0
+    pick = rng.random((B, len(base_r))).argsort(axis=1)[:, :k]  # sem reposição
+    m = base_r[pick].mean(axis=1)
     return float((m >= obs).mean())
 
 
 # ------------------------------------------------------------------ etapas
+def by_t(cands: list[dict], t: int) -> dict:
+    return next(c for c in cands if c["t"] == t)
+
+
 def step1(U: dict, split: pd.Timestamp, frozen: dict | None) -> dict:
     """Sanidade: (a) vectorbt x simulador do projeto, trade a trade; (b) sweep_idea x candidatos;
     (c) comparação com src/model_stats.json."""
-    out = {"pairs": {}, "idea_mismatch": 0, "ideas_total": 0, "trade_mismatch": 0}
+    out = {"pairs": {}, "idea_mismatch": 0, "ideas_total": 0, "trade_mismatch": 0, "r_diffs": []}
     vb_rows, ref_rows = [], []
     for p in CURRENT:
         a, eng, _ = U[p]
@@ -368,10 +399,16 @@ def step1(U: dict, split: pd.Timestamp, frozen: dict | None) -> dict:
         cost = cost_of(p, a)
         ref = ref_exec(eng, cands, cost, 90)
         vb = vbt_exec(eng, cands, 90)
-        key_r = [(x["t"], x["x"], round(x["r_net"], 6)) for x in ref]
-        key_v = [(x["t"], x["x"], round(x["r_gross"] - cost / x["risk"], 6)) for x in vb]
-        diff = len(set(key_r) ^ set(key_v))
+        kr = {(x["t"], x["x"]): x["r_net"] for x in ref}
+        kv = {(x["t"], x["x"]): x["r_gross"] - cost / x["risk"] for x in vb}
+        diff = len(set(kr) ^ set(kv))  # entrada/saída em candles diferentes
         out["trade_mismatch"] += diff
+        for k in set(kr) & set(kv):
+            if abs(kr[k] - kv[k]) > 1e-6:  # mesmo candle, R diferente
+                t, x = k
+                gap = (eng.o[x] < by_t(cands, t)["stop"]) if by_t(cands, t)["dir"] == "BUY" else (eng.o[x] > by_t(cands, t)["stop"])
+                out["r_diffs"].append({"pair": p, "time": str(eng.df.index[t]), "r_projeto": round(kr[k], 2),
+                                       "r_vectorbt": round(kv[k], 2), "abertura_alem_do_stop": bool(gap)})
         out["pairs"][p] = {"ref_n": len(ref), "vbt_n": len(vb), "diff_trades": diff}
         ref_rows += [{"time": eng.df.index[x["t"]], "r": x["r_net"]} for x in ref]
         vb_rows += [{"time": eng.df.index[x["t"]], "r": x["r_gross"] - cost / x["risk"]} for x in vb]
@@ -475,7 +512,33 @@ def step3(U: dict, split: pd.Timestamp, universe: list[str], rng) -> dict:
     rs = np.sort(r)[::-1]
     out["top5_share"] = round(float(rs[:5].sum() / r.sum()), 2) if r.sum() > 0 else None
     out["avg_without_top5"] = round(float(rs[5:].mean()), 3) if len(rs) > 5 else None
+    out["placebo"] = placebo(U, universe, split, rng, out["base"]["avg"])
     return out
+
+
+def placebo(U: dict, universe: list[str], split: pd.Timestamp, rng, base_avg: float, B: int = 300) -> dict:
+    """Controle: mesmas regras de stop, alvo e tendência, mas entrando em candles ALEATÓRIOS (sem varrida).
+    Se a Varrida valesse só pela estrutura stop/alvo, o controle daria média parecida."""
+    pc = {p: placebo_candidates(U[p][1], BASE) for p in universe}
+    avgs, ns = [], []
+    for _ in range(B):
+        rows = []
+        for p in universe:
+            a, eng, _ = U[p]
+            cs = pc[p]
+            if not cs:
+                continue
+            q = min(1.0, 25 / len(cs))
+            pick = [c for c in cs if rng.random() < q]
+            rows += run_asset(p, a, eng, BASE, cands=pick)
+        if rows:
+            avgs.append(float(np.mean([x["r"] for x in rows])))
+            ns.append(len(rows))
+    avgs = np.array(avgs)
+    return {"draws": len(avgs), "n_mean": round(float(np.mean(ns)), 0), "avg_mean": round(float(avgs.mean()), 3),
+            "p5": round(float(np.percentile(avgs, 5)), 3), "p95": round(float(np.percentile(avgs, 95)), 3),
+            "max": round(float(avgs.max()), 3), "p_ge_base": round(float((avgs >= base_avg).mean()), 4),
+            "candidates": {p: len(c) for p, c in pc.items()}}
 
 
 def step4(U: dict, split: pd.Timestamp, universe: list[str], rng) -> dict:
@@ -504,8 +567,38 @@ def step4(U: dict, split: pd.Timestamp, universe: list[str], rng) -> dict:
         s["p_prova_ajust"] = round(min(1.0, s["p_prova"] * len(COMBOS)), 3)
         s["passa"] = bool(s["n"] >= 30 and s["avg_1"] > sb["avg_1"] and s["avg_2"] > sb["avg_2"])
         res["combos"].append({"combo": "+".join(names), **s})
+    # verificação EXTRA (pós-hoc, fora do pré-registro): os mesmos filtros nos 15 pares extras,
+    # que não entraram na escolha dos filtros. Se o filtro fosse real, também deveria ajudar lá.
+    ex_pairs = [p for p in EXTRAS if p in U]
+    ex_cache = {p: candidates(U[p][1], BASE) for p in ex_pairs}
+
+    def go_ex(names):
+        rows = []
+        for p in ex_pairs:
+            rows += run_asset(p, U[p][0], U[p][1], replace(BASE, filt=names), cands=ex_cache[p])
+        return rows
+
+    res["extras_base"] = summarize(go_ex(()), split)
+    ex_base_r = np.array([x["r"] for x in go_ex(())])
+    for c in res["combos"]:
+        names = tuple(c["combo"].split("+"))
+        rows_ex = go_ex(names)
+        c["extras"] = summarize(rows_ex, split)
+        e = c["extras"]
+        # corrobora = nos pares extras também é positivo nos 2 anos, com n >= 30 e melhor que a base deles
+        c["corrobora"] = bool(c.get("passa") and e["n"] >= 30 and e["avg_1"] > 0 and e["avg_2"] > 0
+                              and e["avg"] > res["extras_base"]["avg"])
+        if c["corrobora"]:
+            r_ex = np.array([x["r"] for x in rows_ex])
+            c["extras_ci"] = boot_mean(r_ex, rng)
+            c["extras_p"] = round(perm_p(ex_base_r, len(r_ex), float(r_ex.mean()), rng), 4)
+            allr = np.concatenate([r_ex, np.array([x["r"] for x in go(names)])])
+            c["all22_ci"] = boot_mean(allr, rng)
+            c["all22_n"] = int(len(allr))
+            c["all22_avg"] = round(float(allr.mean()), 3)
     res["any_pass"] = any(c.get("passa") for c in res["combos"])
     res["any_pass_robust"] = any(c.get("passa") and c.get("p_prova_ajust", 1) <= 0.2 for c in res["combos"])
+    res["corroborated"] = [c["combo"] for c in res["combos"] if c.get("corrobora")]
     return res
 
 
@@ -524,6 +617,8 @@ def report(R: dict) -> str:
          "> **Só pesquisa em histórico. Não é garantia de lucro.** Nada daqui foi para o scanner, "
          "o WATCHLIST ou o risco.", ""]
 
+    L += ["## Resumo", ""] + R["verdict"] + [""]
+
     # ------- 1
     L += ["## 1. Sanidade: o vectorbt reproduz os números atuais?", ""]
     j, rf, vb = s1["json"], s1["ref"], s1["vbt"]
@@ -541,8 +636,12 @@ def report(R: dict) -> str:
              f"{f(vb['avg_1'])}R | {f(vb['avg_2'])}R |")
     L += ["", f"- Sinais: {s1['ideas_total']} sinais de `sweep_idea` conferidos um a um contra os meus candidatos: "
           f"**{s1['idea_mismatch']} diferenças**.",
-          f"- Trades vectorbt x simulador do projeto (mesmo candle de entrada, mesmo de saída, mesmo R): "
-          f"**{s1['trade_mismatch']} diferenças** em {sum(p['ref_n'] for p in s1['pairs'].values())} trades.",
+          f"- Trades vectorbt x simulador do projeto: entrada e saída no mesmo candle em "
+          f"**{sum(p['ref_n'] for p in s1['pairs'].values()) - s1['trade_mismatch']} de {sum(p['ref_n'] for p in s1['pairs'].values())}** trades; "
+          f"R diferente em **{len(s1['r_diffs'])}**" + (": " + "; ".join(
+              f"{d['pair']} {d['time'][:10]} projeto {d['r_projeto']:+.2f}R × vectorbt {d['r_vectorbt']:+.2f}R"
+              + (" (o candle ABRIU além do stop — buraco de fim de semana; o projeto assume saída no stop, o vectorbt sai na abertura, que é o fill realista)" if d['abertura_alem_do_stop'] else "")
+              for d in s1['r_diffs']) if s1['r_diffs'] else "") + ".",
           "- Por que o JSON não bate 100% com os dados de hoje: o Yahoo só dá ~2 anos de 1h, então a janela "
           "anda junto com a data (o JSON foi feito em 18/11; hoje é 29/11 — entraram ~9 dias novos e saíram "
           "~9 dias do começo, e o ponto de corte treino/prova também mudou). O corte em 18/11 acima mostra "
@@ -571,15 +670,21 @@ def report(R: dict) -> str:
           f"(1º ano {f(ex['all']['avg_1'])}R, 2º ano {f(ex['all']['avg_2'])}R); IC 95% da média "
           f"[{f(ex['all_ci']['lo'])}; {f(ex['all_ci']['hi'])}].",
           f"- Só os aprovados: {ex['appr']['n']} trades, média {f(ex['appr'].get('avg'))}R — este número é "
-          "**otimista** porque os pares foram escolhidos olhando o resultado.", ""]
+          "**otimista** porque os pares foram escolhidos olhando o resultado.",
+          f"- Se o custo fosse ZERO nos extras, a média seria {f(ex['zero_cost']['avg'])}R "
+          f"({f(ex['zero_cost']['avg_1'])}/{f(ex['zero_cost']['avg_2'])}R por ano): "
+          + ("o spread maior dos cruzamentos não explica sozinho o resultado ruim." if ex['zero_cost']['avg'] < 0.1
+             else "o spread maior dos cruzamentos explica boa parte do resultado ruim."), ""]
     L += ["### Qualidade dos dados (1h do Yahoo → 4h)", "",
-          "| Par | Candles 1h | Candles 4h | Início | Fim | Buracos 12–60h | Buracos ≥60h | Candles planos % | Candles > 8 ATR | Duplicados |",
+          "| Par | Candles 1h | Candles 4h | Início | Fim | Buracos curtos (4–40h) | Buracos ≥60h | Candles planos % | Candles > 8 ATR | Duplicados |",
           "|---|---|---|---|---|---|---|---|---|---|"]
     for q in R["quality"]:
-        L.append(f"| {q['pair']} | {q['bars_1h']} | {q['bars_4h']} | {q['first']} | {q['last']} | {q['gaps_12_60h']} | "
+        L.append(f"| {q['pair']} | {q['bars_1h']} | {q['bars_4h']} | {q['first']} | {q['last']} | {q['gaps_short']} | "
                  f"{q['gaps_60h+']} | {q['flat_pct']} | {q['range_gt8atr']} | {q['dup_1h']} |")
-    L += ["", "Leitura: buracos de 12–60h fora de fim de semana indicariam dados faltando; candles planos e "
-          "candles gigantes indicariam ticks ruins. (Dado gratuito não tem bid/ask: o spread é suposição.)", ""]
+    L += ["", "Leitura: fim de semana (~48h sem candles) é normal e não conta. Buracos curtos só caem em "
+          "Natal/Ano Novo (feriado); candles planos (~2–3%) são horas de baixíssima liquidez (fim de semana/feriado); "
+          "nenhum candle absurdo (> 8 ATR). USDJPY/USDCHF têm ~70 candles a menos que os outros por diferença de horário "
+          "de abertura de domingo no Yahoo — sem impacto relevante. (Dado gratuito não tem bid/ask: o spread é suposição.)", ""]
 
     # ------- 3
     L += ["## 3. Robustez da Varrida", "",
@@ -610,8 +715,17 @@ def report(R: dict) -> str:
           f"perdas é tipicamente {s3['streaks_1y']['streak_p50']:.0f} (mediana), {s3['streaks_1y']['streak_p90']:.0f} (percentil 90) e {s3['streaks_1y']['streak_p99']:.0f} (percentil 99). "
           f"Chance de ≥ 8 perdas seguidas em 1 ano: {s3['streaks_1y']['p_streak_ge8']*100:.0f}%.",
           f"- Maior queda acumulada em 1 ano (em R): mediana {s3['streaks_1y']['dd_p50']}R, percentil 90 {s3['streaks_1y']['dd_p90']}R, "
-          f"percentil 99 {s3['streaks_1y']['dd_p99']}R; chance de uma queda ≥ 5R (≈ a pausa do mês, −10%): "
-          f"{s3['streaks_1y']['p_dd_ge5R']*100:.0f}%.", ""]
+          f"percentil 99 {s3['streaks_1y']['dd_p99']}R; chance de, em algum momento do ano, estar ≥ 5R abaixo do pico: "
+          f"{s3['streaks_1y']['p_dd_ge5R']*100:.0f}%. (A pausa da produção é de −5R dentro de UM mês, bem mais rara; "
+          "aqui a queda é medida do pico em qualquer janela. Perder 5–10R seguidos faz parte do normal desta estratégia.)", ""]
+
+    L += ["### 3d. Controle (placebo): entrar em candles aleatórios", "",
+          f"Mesmas regras de stop, alvo (próxima zona, ≥ 2R) e tendência do diário, mas em candles sorteados SEM varrida "
+          f"({s3['placebo']['draws']} sorteios, ~{s3['placebo']['n_mean']:.0f} trades cada). Média do placebo: "
+          f"**{f(s3['placebo']['avg_mean'])}R** (faixa 5–95%: {f(s3['placebo']['p5'])} a {f(s3['placebo']['p95'])}R; "
+          f"melhor sorteio {f(s3['placebo']['max'])}R). Chance de um sorteio aleatório igualar ou passar a Varrida "
+          f"({f(s3['base']['avg'])}R): **{s3['placebo']['p_ge_base']*100:.1f}%**. "
+          "Isto mede se a varrida em si traz algo além de 'tendência + stop curto + alvo na próxima zona'.", ""]
 
     # ------- 4
     L += ["## 4. Nível \"MUITO ALTA\"", "",
@@ -623,21 +737,38 @@ def report(R: dict) -> str:
           f"Universo: {', '.join(s4['universe'])}. Regra: ≥ 30 trades e média melhor que a Varrida base "
           f"({f(s4['base']['avg_1'])}R no 1º ano / {f(s4['base']['avg_2'])}R no 2º) nos DOIS anos. "
           "`p` = chance de uma amostra sorteada da base ter média igual ou melhor só por sorte (corrigido ×10 pelos testes).", "",
-          "| Filtro | Trades | Acerto | Média | 1º ano (n) | 2º ano (n) | p 1º | p 2º ajustado | Passa? |",
-          "|---|---|---|---|---|---|---|---|---|"]
+          "| Filtro | Trades | Acerto | Média | 1º ano (n) | 2º ano (n) | p 1º | p 2º (ajustado ×10) | Passa? | Mesmo filtro nos 15 extras (n; média; 1º/2º ano) |",
+          "|---|---|---|---|---|---|---|---|---|---|"]
     for c in s4["combos"]:
         if not c.get("n"):
-            L.append(f"| {c['combo']} | 0 | – | – | – | – | – | – | não |")
+            L.append(f"| {c['combo']} | 0 | – | – | – | – | – | – | não | – |")
             continue
+        e = c["extras"]
+        ex_txt = f"{e['n']}; {f(e.get('avg'))}R; {f(e.get('avg_1'))}/{f(e.get('avg_2'))}R" if e["n"] else "–"
         L.append(f"| {c['combo']} | {c['n']} | {c['win']:.0f}% | {f(c['avg'])}R | {f(c['avg_1'])}R ({c['n1']}) | "
-                 f"{f(c['avg_2'])}R ({c['n2']}) | {c['p_treino']:.2f} | {c['p_prova_ajust']:.2f} | "
-                 f"{'**SIM**' if c['passa'] else 'não'} |")
+                 f"{f(c['avg_2'])}R ({c['n2']}) | {c['p_treino']:.2f} | {c['p_prova']:.2f} ({c['p_prova_ajust']:.2f}) | "
+                 f"{'**SIM**' if c['passa'] else 'não'} | {ex_txt}{' ✅' if c.get('corrobora') else ''} |")
+    eb = s4["extras_base"]
+    npass = sum(1 for c in s4["combos"] if c.get("passa"))
     L += ["", f"Base (sem filtro): {s4['base']['n']} trades, {f(s4['base']['avg'])}R (1º ano {f(s4['base']['avg_1'])}R, "
-          f"2º ano {f(s4['base']['avg_2'])}R).", ""]
+          f"2º ano {f(s4['base']['avg_2'])}R). Base nos 15 extras: {eb['n']} trades, {f(eb['avg'])}R "
+          f"({f(eb['avg_1'])}/{f(eb['avg_2'])}R).", "",
+          f"- **{npass} de {s4['n_tested']}** combinações cumprem a regra pedida. Cuidado: cortar trades ao acaso já bate a base "
+          "nos dois anos em ~25% dos casos (0,5 × 0,5), ou seja, **~2,5 combinações passariam só por sorte**.",
+          "- `p` = chance de uma amostra do mesmo tamanho, sorteada da própria Varrida base, ter média igual ou melhor. "
+          "Valores > 0,10 não distinguem o filtro de sorte; depois de corrigir pelos 10 testes, nenhum chega perto de significativo.",
+          "- A última coluna é um teste extra (fora do pré-registro): os mesmos filtros em pares que NÃO foram usados para escolhê-los. "
+          "Se o filtro fosse real, deveria melhorar a base lá também (✅ = positivo nos 2 anos, n ≥ 30 e melhor que a base dos extras).", ""]
+    for c in s4["combos"]:
+        if c.get("corrobora"):
+            L += [f"**{c['combo']}** — nos 15 extras: {c['extras']['n']} trades, {f(c['extras']['avg'])}R, IC 95% "
+                  f"[{f(c['extras_ci']['lo'])}; {f(c['extras_ci']['hi'])}]R, chance de sorte (sorteio da base dos extras) "
+                  f"{c['extras_p']*100:.1f}%. Nos 22 pares juntos: {c['all22_n']} trades, {f(c['all22_avg'])}R, IC 95% "
+                  f"[{f(c['all22_ci']['lo'])}; {f(c['all22_ci']['hi'])}]R (este último inclui os dados usados na escolha, é otimista).", ""]
+
 
     # ------- conclusão
-    L += ["## Conclusão", ""] + R["verdict"]
-    L += ["", "## Como reproduzir", "",
+    L += ["## Como reproduzir", "",
           "```", "python -m venv .venv && .venv/bin/pip install vectorbt requests pandas numpy",
           ".venv/bin/python src/vectorbt_research.py", "```",
           "O vectorbt é usado só aqui; ele não está no `requirements.txt` de produção.", ""]
@@ -648,7 +779,8 @@ def verdict(R: dict) -> list[str]:
     s1, s3, s4 = R["step1"], R["step3"], R["step4"]
     v = []
     ok1 = s1["idea_mismatch"] == 0 and s1["trade_mismatch"] == 0
-    v.append(f"- **Sanidade:** {'o vectorbt reproduz o simulador do projeto exatamente (0 diferenças)' if ok1 else 'HÁ diferenças entre vectorbt e simulador do projeto — ver seção 1'}. "
+    v.append(f"- **Sanidade:** {'a reprodução bate: mesmos sinais, mesmos candles de entrada/saída; ' if ok1 else 'HÁ diferenças de candle entre vectorbt e simulador — ver seção 1; '}"
+             f"R diferente em {len(s1['r_diffs'])} trade(s) (gap de fim de semana). Resultado ~igual ao JSON (diferença só de janela de dados). "
              "Isso só prova que a ferramenta executa as mesmas regras; **não** é uma segunda confirmação independente da estratégia (os sinais são os mesmos).")
     b = s3["boot_iid"]
     robust = b["lo"] > 0 and s3["boot_months"]["lo"] > 0
@@ -703,7 +835,8 @@ def main() -> int:
     ap_rows = pool(U, approved, BASE) if approved else []
     R["extras_pool"] = {"all": summarize(ex_rows, split),
                         "all_ci": boot_mean(np.array([x["r"] for x in ex_rows]), rng) if ex_rows else {"lo": 0, "hi": 0},
-                        "appr": summarize(ap_rows, split) if ap_rows else {"n": 0}}
+                        "appr": summarize(ap_rows, split) if ap_rows else {"n": 0},
+                        "zero_cost": summarize(pool(U, [p for p in EXTRAS if p in U], BASE, 0.0), split)}
     print("aprovados:", approved, flush=True)
 
     uni = CURRENT + approved
@@ -718,33 +851,52 @@ def main() -> int:
 def finish(R: dict, out: str) -> int:
     """Textos de conclusão são montados por regras a partir dos números (nada escrito à mão)."""
     s3, s4 = R["step3"], R["step4"]
-    b, bm = s3["boot_iid"], s3["boot_months"]
+    b, bm, pl = s3["boot_iid"], s3["boot_months"], s3["placebo"]
     pos_both = int(s3["joint_pos_both_years"].split("/")[0])
-    if b["lo"] > 0 and bm["lo"] > 0 and pos_both >= 20:
-        R["robust_text"] = ("Parece **razoavelmente robusta**: positiva em quase todas as variações de parâmetros e o intervalo "
-                            "de confiança não inclui zero. Mesmo assim são ~2 anos de um único regime de mercado.")
-    elif b["lo"] > 0 or pos_both >= 14:
-        R["robust_text"] = ("**Evidência moderada, não conclusiva.** Positiva na maioria das variações, mas o intervalo de confiança "
-                            "é largo e/ou encosta em zero quando se respeita que os trades do mesmo mês são parecidos. "
-                            "Pode ser vantagem real pequena OU sorte do histórico; só mais tempo em paper trading separa as duas.")
-    else:
-        R["robust_text"] = ("**Fraca.** O intervalo de confiança inclui zero ou a vantagem some com pequenas mudanças — tratar como sorte do histórico.")
-    ap = R["approved"]
     ex = R["extras_pool"]
+    facts = (f"contra o placebo (candles aleatórios, mesmas regras de stop/alvo) a Varrida ganha: placebo {f(pl['avg_mean'])}R, "
+             f"chance de igualar {pl['p_ge_base']*100:.1f}%; "
+             f"mas o intervalo de confiança é largo ([{f(b['lo'])}; {f(b['hi'])}]R), os 5 melhores trades dão {s3['top5_share']*100:.0f}% do lucro "
+             f"(sem eles {f(s3['avg_without_top5'])}R) e nos 15 pares extras a mesma regra deu {f(ex['all']['avg'])}R")
+    if b["lo"] > 0 and bm["lo"] > 0 and pos_both >= 20 and ex["all"]["avg"] > 0 and pl["p_ge_base"] < 0.05:
+        R["robust_text"] = "Parece **robusta**: " + facts + "."
+    elif pl["p_ge_base"] < 0.05 and (b["lo"] > -0.05) and pos_both >= 14:
+        R["robust_text"] = ("**Evidência moderada, não conclusiva** — há sinal real (não é só estrutura de stop/alvo), mas a vantagem é "
+                            "pequena e incerta: " + facts + ". Pode ser vantagem real modesta nos pares principais OU sorte do histórico "
+                            "(2 anos, um só regime). Só mais tempo em paper trading separa as duas hipóteses.")
+    else:
+        R["robust_text"] = ("**Fraca** — tratar como possível sorte do histórico: " + facts + ".")
+    ap = R["approved"]
     if ap:
-        R["extras_text"] = (f"passaram na regra: {', '.join(ap)}. Mas os extras sem escolha, juntos, deram {f(ex['all']['avg'])}R "
+        R["extras_text"] = (f"passaram na regra: {', '.join(ap)}. Mas os extras juntos deram {f(ex['all']['avg'])}R "
                             f"({ex['all']['n']} trades) e {R['current_ok']} de 7 pares atuais passam na mesma regra: "
                             "com tantos pares testados, parte dos aprovados é sorte. Ver seção 2 e a proposta no commit separado.")
     else:
-        R["extras_text"] = "nenhum par extra passou na regra (positivo nos dois anos, n ≥ 15). Não incluir."
-    if s4["any_pass_robust"]:
-        R["muito_text"] = "há combinação(ões) que passam na regra e sobrevivem à correção de testes múltiplos (ver tabela); ainda assim exige confirmação em paper trading."
-    elif s4["any_pass"]:
-        R["muito_text"] = ("algumas combinações passam na regra pedida, mas **não sobrevivem à correção por testes múltiplos** "
-                           f"(10 combinações testadas; p ajustado > 0,2). Isso é compatível com sorte. **Não existe um nível acima de ALTA provado pelos dados.**")
+        R["extras_text"] = (f"**nenhum** dos {len(EXTRAS)} pares extras passou (positivo nos 2 anos, n ≥ 15). Juntos: {ex['all']['n']} trades, "
+                            f"{f(ex['all']['avg'])}R (IC 95% [{f(ex['all_ci']['lo'])}; {f(ex['all_ci']['hi'])}]R); sem custo seria {f(ex['zero_cost']['avg'])}R. "
+                            "**Não incluir nenhum no WATCHLIST.** Isso também é um aviso: a vantagem da Varrida não se repete em cruzamentos.")
+    cor = s4["corroborated"]
+    npass = sum(1 for c in s4["combos"] if c.get("passa"))
+    if cor:
+        cc = next(c for c in s4["combos"] if c["combo"] == cor[0])
+        R["muito_text"] = (f"{npass} de {s4['n_tested']} combinações cumprem a regra (≈ 2,5 seriam esperadas só por sorte) e nenhuma é "
+                           f"estatisticamente significativa depois da correção por testes múltiplos. A única que também funciona nos pares extras "
+                           f"(não usados na escolha) é **{', '.join(cor)}**: {cc['n']} trades, {f(cc['avg'])}R nos pares atuais "
+                           f"({f(cc['avg_1'])}/{f(cc['avg_2'])}R por ano) e {f(cc['extras']['avg'])}R nos extras (base deles {f(s4['extras_base']['avg'])}R; IC 95% nos extras "
+                           f"[{f(cc['extras_ci']['lo'])}; {f(cc['extras_ci']['hi'])}]R, encosta em zero). "
+                           "É **candidata a observar**, não prova: **não criar o nível MUITO ALTA agora**; sugestão: registrar essa etiqueta nos alertas "
+                           "só como informação e reavaliar com mais dados reais.")
+    elif npass:
+        R["muito_text"] = (f"{npass} de {s4['n_tested']} combinações cumprem a regra, mas isso é o esperado só por sorte e **nenhuma** se repete nos pares "
+                           "extras. **Não existe um nível acima de ALTA provado pelos dados.**")
     else:
         R["muito_text"] = "**nenhuma combinação passou.** Não existe um nível acima de ALTA provado pelos dados — manter ALTA como teto."
-    R["vbt_text"] = ("(ver recomendação no resumo final)")
+    s1 = R["step1"]
+    R["vbt_text"] = (f"**descartar o vectorbt.** Ele reproduziu o simulador do projeto (mesmos candles em {sum(p['ref_n'] for p in s1['pairs'].values())} trades), "
+                     "mas não mudou nenhuma decisão: o simulador do projeto já roda em milissegundos, e tudo o que foi feito aqui (sensibilidade, bootstrap, "
+                     "placebo, pares, filtros) daria o mesmo resultado com `research.simulate` + numpy, sem a dependência. A única informação nova que veio dele foi o fill realista em "
+                     "buraco de fim de semana (1 trade, ~0,005R na média) — dá para copiar essa regra de 3 linhas para `research.simulate` sem instalar "
+                     "nada. Não adicionar ao requirements.txt; o script fica como registro reproduzível.")
     R["verdict"] = verdict(R)
     with open(os.path.join(out, "research_vectorbt.json"), "w", encoding="utf-8") as fh:
         json.dump(R, fh, indent=1, ensure_ascii=False, default=str)

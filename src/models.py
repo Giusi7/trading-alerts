@@ -35,6 +35,7 @@ class Idea:
     reasons: list[str] = field(default_factory=list)
     cancel_level: float | None = None  # só LIMITE: cancela se fechar além disso
     confidence: str = "MÉDIA"
+    tags: dict = field(default_factory=dict)  # etiquetas só informativas (ex.: pd_sess)
 
     @property
     def risk(self) -> float:
@@ -78,6 +79,37 @@ def dealing_range(eng: Engine, s: int, n: int = PD_LOOKBACK) -> tuple[float, flo
     """(mínima, equilíbrio 50%, máxima) da faixa entre o swing high e o swing low recentes."""
     lo, hi = float(eng.l[max(0, s - n):s].min()), float(eng.h[max(0, s - n):s].max())
     return lo, (lo + hi) / 2, hi
+
+
+SESS_HOURS_NY = (5, 9, 13)  # candle 4h que FECHA às 05h/09h/13h de Nova York (Londres + NY)
+
+
+def pd_sess_confluence(eng: Engine, t: int, bull: bool) -> tuple[bool, bool]:
+    """(Premium/Discount a favor, candle fechou na sessão Londres/NY) no candle t.
+    Mesma definição do estudo vectorbt (results/research_vectorbt.md, etapa 4)."""
+    _, mid, _ = dealing_range(eng, t)
+    entry = float(eng.c[t])
+    pd_ok = (bull and entry < mid) or (not bull and entry > mid)
+    hour = eng.df["end"].iloc[t].tz_convert("America/New_York").hour
+    return bool(pd_ok), hour in SESS_HOURS_NY
+
+
+def annotate_pd_sess(idea: "Idea", eng: Engine, t: int) -> None:
+    """Etiqueta INFORMATIVA da Varrida em forex: PD+SESS. Em observação: no estudo de 2 anos
+    (48 trades) deu +0.64R contra +0.35R da Varrida em geral, mas o intervalo de confiança
+    encosta em zero e a correção por testes múltiplos não confirmou. Não muda o risco."""
+    pd_ok, sess = pd_sess_confluence(eng, t, idea.direction == "BUY")
+    idea.tags["pd_sess"] = bool(pd_ok and sess)
+    if pd_ok and sess:
+        idea.reasons.append(
+            "🔎 Confluência PD+SESS: SIM ✅ (Premium/Discount a favor + candle fechou na sessão "
+            "Londres/NY). No estudo de 2 anos esses sinais deram +0.64R (48 trades) contra +0.35R da "
+            "Varrida em geral. Ainda é hipótese em observação: não muda o tamanho da posição.")
+    else:
+        idea.reasons.append(
+            f"🔎 Confluência PD+SESS: não (Premium/Discount a favor: {'sim' if pd_ok else 'não'} · "
+            f"fechou na sessão Londres/NY: {'sim' if sess else 'não'}). Em observação: a Varrida em "
+            "geral deu +0.35R no estudo.")
 
 
 def sweep_idea(eng: Engine, t: int, displacement: bool = False, pd_zone: bool = False,

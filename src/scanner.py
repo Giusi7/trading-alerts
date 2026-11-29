@@ -26,6 +26,7 @@ import news
 from alerts import format_idea
 import portfolio
 from config import BALANCE_CHF, NIGHT_BLOCK, RISK_PCT, TZ_LOCAL, WATCHLIST
+import models
 from models import FVG_VALID_BARS, donchian_idea, fvg_idea, sweep_idea, wide_sweep_idea
 from strategy import Engine, fmt
 
@@ -227,6 +228,8 @@ def main(argv: list[str] | None = None) -> int:
                     # qualquer combinação sem vantagem comprovada não alertam
                     print(f"{asset.name}: {idea.model} ignorado (confiança {conf} em {asset.market})")
                     continue
+                if idea.model == "VARRIDA" and asset.market == "forex":
+                    models.annotate_pd_sess(idea, eng, t)  # etiqueta informativa PD+SESS
                 idea.confidence = conf
                 note = None
                 if morning and ends.iloc[t] < now - STALE_AFTER:

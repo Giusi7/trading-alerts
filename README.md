@@ -28,6 +28,11 @@ Qualidade antes de quantidade. Saldo da conta demo: 2000 CHF (`BALANCE_CHF` em `
   custos descontados) e o 1º dia do mês seguinte chega um relatório em R e em CHF.
 - **Aviso de fechamento:** quando um trade acompanhado bate no stop, no alvo ou no prazo, chega um
   e-mail curto com o resultado em R e em CHF.
+- **Etiqueta PD+SESS (só informativa):** nos sinais da Varrida em forex, o alerta diz se há a confluência
+  Premium/Discount a favor + candle fechado na sessão Londres/NY. No estudo de 2 anos (48 trades) deu
+  +0.64R contra +0.35R da Varrida em geral, mas ainda é hipótese (ver `results/research_vectorbt.md` na
+  branch `claude/pesquisa-vectorbt`). Não muda o risco; a etiqueta fica guardada em cada trade do
+  rastreador para medir com resultado real.
 - **Testes:** `python tests/test_portfolio.py` (regras) e `python tests/test_scanner_smoke.py`
   (scanner inteiro com dados simulados). O workflow "Testes" roda os dois em toda mudança, e a
   regra de trabalho é: empurrar para uma branch, esperar o verde e só então levar para a `main`.

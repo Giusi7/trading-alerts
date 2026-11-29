@@ -21,6 +21,7 @@ import models  # noqa: E402
 import news  # noqa: E402
 import scanner  # noqa: E402
 from config import WATCHLIST  # noqa: E402
+from strategy import Engine  # noqa: E402
 
 NOW = pd.Timestamp.now(tz="UTC").floor("h")
 BASE = {"EUR/USD": 1.10, "GBP/USD": 1.30, "BTC/USD": 30000.0}
@@ -63,7 +64,23 @@ def fake_sweep(eng, t):
                        ["Sinal simulado do teste"])
 
 
+def check_sessao() -> None:
+    """A etiqueta SESS: dos 6 candles 4h seguidos do forex (fecham 21,01,05,09,13,17 em NY),
+    exatamente 3 fecham às 05/09/13h de Nova York."""
+    asset = next(a for a in WATCHLIST if a.name == "EUR/USD")
+    df = data.resample_4h(series(BASE["EUR/USD"]), asset, pd.Timestamp.now(tz="UTC").to_pydatetime())
+    eng = Engine(df, fake_daily(asset), asset.tz)
+    flags = []
+    for t in range(eng.n - 12, eng.n - 6):
+        _, sess = models.pd_sess_confluence(eng, t, True)
+        hour = df["end"].iloc[t].tz_convert("America/New_York").hour
+        assert sess == (hour in (5, 9, 13)), (t, hour, sess)
+        flags.append(sess)
+    assert sum(flags) == 3, flags
+
+
 def main() -> None:
+    check_sessao()
     sent: list[tuple[str, str]] = []
     state_path = os.path.join(tempfile.mkdtemp(), "state.json")
     long_ago = (NOW - pd.Timedelta(days=10)).isoformat()
@@ -103,6 +120,7 @@ def main() -> None:
     import re
     assert "Onde operar" in joined and re.search(r"Sinal \d+ de 12", joined), joined[:500]
     assert "CHF" in joined
+    assert "Confluência PD+SESS" in joined, joined[-800:]  # etiqueta informativa (forex)
 
     saved = json.load(open(state_path))
     by_asset = {t["asset"]: t for t in saved["_trades"]}
@@ -110,6 +128,7 @@ def main() -> None:
     assert by_asset["EUR/USD"]["r"] and by_asset["EUR/USD"]["r"] > 1.5
     assert by_asset["BTC/USD"]["status"] == "closed" and by_asset["BTC/USD"]["r"] is None
     assert by_asset["GBP/USD"]["status"] == "open" and by_asset["GBP/USD"]["risk_pct"] == 2.0
+    assert isinstance(by_asset["GBP/USD"]["tags"].get("pd_sess"), bool)  # guardada p/ medir depois
 
     # segunda rodada: nada novo, não repete aviso nem sinal (o GBP/USD já está aberto)
     sent.clear()

@@ -117,6 +117,7 @@ def record(state: dict, asset, idea, bar_end, hist, risk_pct: float, now) -> dic
          "entry": float(idea.entry), "stop": float(idea.stop), "tp1": float(idea.tp1),
          "rr1": round(float(idea.rr1), 2), "risk_pct": risk_pct,
          "since": pd.Timestamp(bar_end).isoformat(), "opened": pd.Timestamp(now).isoformat(),
+         "tags": dict(getattr(idea, "tags", {}) or {}),  # ex.: {"pd_sess": True} para medir depois
          "status": "open", "r": None, "closed": None, "outcome": None}
     trades = state.setdefault("_trades", [])
     trades.append(t)

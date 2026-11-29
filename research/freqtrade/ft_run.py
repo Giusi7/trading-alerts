@@ -31,9 +31,9 @@ def run_backtest(ftdir: Path, strat: str, datadir: str, tag: str, env_extra: dic
 
 
 def load_trades(ftdir: Path, tag: str, strat: str) -> pd.DataFrame:
-    rd = ftdir / "user_data" / "bt" / tag
-    last = json.loads((rd / ".last_result.json").read_text())["latest_backtest"]
-    with zipfile.ZipFile(rd / last) as z:
+    rd = ftdir / "user_data" / "bt"
+    zips = sorted(rd.glob(f"{tag}-*.zip"), key=os.path.getmtime)
+    with zipfile.ZipFile(zips[-1]) as z:
         name = [n for n in z.namelist() if n.endswith(".json") and "_config" not in n and "meta" not in n
                 and "market_change" not in n][0]
         data = json.loads(z.read(name))

@@ -93,7 +93,7 @@ def bandtastic(df):
 
 def trend_obv(df):
     trend = df["close"].ewm(span=20, adjust=False).mean()
-    obv = ta.OBV(df["close"], df["volume"])
+    obv = pd.Series(ta.OBV(df["close"], df["volume"]), index=df.index)
     return ((df["close"] > trend) & (df["close"].shift(1) <= trend.shift(1)) & (obv > obv.shift(1))).fillna(False)
 
 

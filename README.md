@@ -26,7 +26,11 @@ Qualidade antes de quantidade. Saldo da conta demo: 2000 CHF (`BALANCE_CHF` em `
 - **Pausa do mês** se os trades fechados somarem -5R (≈ -10% da conta).
 - **Resultado real:** cada sinal é acompanhado até o stop/TP1 (regras do backtest, saída no TP1,
   custos descontados) e o 1º dia do mês seguinte chega um relatório em R e em CHF.
-- Teste das regras: `python tests/test_portfolio.py`.
+- **Aviso de fechamento:** quando um trade acompanhado bate no stop, no alvo ou no prazo, chega um
+  e-mail curto com o resultado em R e em CHF.
+- **Testes:** `python tests/test_portfolio.py` (regras) e `python tests/test_scanner_smoke.py`
+  (scanner inteiro com dados simulados). O workflow "Testes" roda os dois em toda mudança, e a
+  regra de trabalho é: empurrar para uma branch, esperar o verde e só então levar para a `main`.
 
 ## Segredos necessários (GitHub → Settings → Secrets and variables → Actions)
 | Nome | Valor |

@@ -17,8 +17,9 @@ from __future__ import annotations
 import pandas as pd
 
 from config import (BEYOND_LIMIT_MIN_RR, MAX_OPEN_CRYPTO, MAX_OPEN_TRADES, MEDIA_UNTIL,
-                    MONTH_STOP_R, MONTHLY_LIMIT)
+                    MONTH_STOP_R, MONTHLY_LIMIT, TZ_LOCAL)
 from research import cost_price
+from strategy import fmt
 
 APPROVED_MODELS = {"VARRIDA", "DONCHIAN"}
 MAX_HOLD = 90  # candles de 4h (igual ao backtest)
@@ -152,6 +153,52 @@ def resolve(state: dict, asset, df: pd.DataFrame, now) -> list[dict]:
             t["closed"] = pd.Timestamp(out[2]).isoformat()
             done.append(t)
     return done
+
+
+# ---------------------------------------------------------------- aviso de fechamento
+OUTCOME_TXT = {"TP1": "bateu no alvo (TP1)", "STOP": "bateu no stop",
+               "TEMPO": "fechou pelo prazo máximo (90 candles de 4h)"}
+
+
+def close_alert(t: dict, state: dict, month: str, balance_chf: float) -> tuple[str, str]:
+    """E-mail curto quando um trade acompanhado fecha (stop, alvo ou prazo)."""
+    side = "compra" if t["dir"] == "BUY" else "venda"
+    what = OUTCOME_TXT.get(t["outcome"], "fechou")
+    r = t.get("r")
+    if r is None:  # trade da memória antiga: não há entrada guardada para calcular o R
+        icon, short, result = "ℹ️", what, "Resultado em R não calculado (trade da memória antiga)."
+    else:
+        icon = "✅" if r > 0 else "❌" if r < 0 else "⚪"
+        risk_chf = balance_chf * t["risk_pct"] / 100
+        short = f"{what}: {r:+.1f}R"
+        result = (f"Resultado: {r:+.2f}R ≈ {r * risk_chf:+.0f} CHF "
+                  f"(no tamanho sugerido: {risk_chf:.0f} CHF de risco, {t['risk_pct']:g}%)")
+    lines = [f"{icon} TRADE FECHADO — {t['asset']} ({side}) [{t['model']}]", result]
+    if t.get("entry") is not None:
+        lines.append(f"Entrada {fmt(t['entry'])} · Stop {fmt(t['stop'])} · TP1 {fmt(t['tp1'])}")
+    if t.get("opened"):
+        lines.append(f"Aberto em {pd.Timestamp(t['opened']).tz_convert(TZ_LOCAL):%d/%m %H:%M} (Suíça)")
+    if t.get("closed"):
+        lines.append(f"Fechou no candle 4h das {pd.Timestamp(t['closed']).tz_convert(TZ_LOCAL):%d/%m %H:%M}")
+    lines += ["", _month_line(state, month)]
+    opened = open_trades(state)
+    if opened:
+        lines.append("Trades ainda abertos: " + ", ".join(
+            f"{x['asset']} ({'compra' if x['dir'] == 'BUY' else 'venda'})" for x in opened))
+    else:
+        lines.append("Nenhum trade aberto agora.")
+    lines += ["", "Se você operou na mão, o seu resultado pode ser diferente (lote, hora da saída).",
+              "Me conte na reunião de domingo.", "", "Ferramenta de apoio — não é garantia de resultado."]
+    return f"{icon} {t['asset']} {short}", "\n".join(lines)
+
+
+def _month_line(state: dict, month: str) -> str:
+    n = len(month_trades(state, month))
+    closed = [x for x in month_trades(state, month, "closed") if x.get("r") is not None]
+    w = sum(x["r"] > 0 for x in closed)
+    res = (f"{month_realized_r(state, month):+.1f}R ({w} ganhos, {len(closed) - w} perdas)"
+           if closed else "ainda sem trades fechados")
+    return f"📊 Mês: {n} de {MONTHLY_LIMIT} sinais · resultado fechado: {res}"
 
 
 # ---------------------------------------------------------------- relatório mensal

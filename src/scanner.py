@@ -172,6 +172,7 @@ def main(argv: list[str] | None = None) -> int:
                       f, ensure_ascii=False, indent=0)
 
     found = []
+    closed_now: list = []  # trades acompanhados que fecharam nesta rodada (aviso por e-mail)
     expired: list = []
     analyzed = 0
     latest_close: dict[str, float] = {}
@@ -195,6 +196,7 @@ def main(argv: list[str] | None = None) -> int:
         latest_close[asset.name] = float(eng.c[-1])
         analyzed += 1
         for t in portfolio.resolve(state, asset, df, now):  # fecha trades que bateram stop/alvo
+            closed_now.append(t)
             r_txt = "R não calculado (trade da memória antiga)" if t["r"] is None else f"{t['r']:+.2f}R"
             print(f"{asset.name}: trade {t['dir']} [{t['model']}] fechou em {t['outcome']} ({r_txt})")
         ends = df["end"]
@@ -240,6 +242,14 @@ def main(argv: list[str] | None = None) -> int:
     fx = state.setdefault("_fx", {})  # guarda a última cotação de cada moeda (para o saldo em CHF)
     fx.update(rates)
     rates = dict(fx)
+
+    # ---- aviso de fechamento: um e-mail curto por trade que bateu no stop/alvo
+    for t in closed_now:
+        subject, body = portfolio.close_alert(t, state, month, BALANCE_CHF)
+        print("\n" + "=" * 60 + f"\n{subject}\n{body}")
+        if not a.dry_run:
+            from mailer import send_email
+            send_email(subject, body)
 
     # ---- gestão: 1 sinal por ativo (o do candle mais recente), melhores primeiro, e as regras
     # de cota/exposição do portfolio.py. Só o que passar vira e-mail (e fica registrado).

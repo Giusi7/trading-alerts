@@ -78,4 +78,24 @@ Qualquer falha em qualquer item = **não aprovada**. Conclusão honesta possíve
 
 ## Emendas
 
-(nenhuma até este commit)
+### Emenda 1 (antes de ver QUALQUER resultado das 13 estratégias; só o Donchian foi olhado)
+
+Descoberta na sanidade do Donchian (dados já baixados): o +0,11R do Donchian vem **todo do lado VENDA** (compra: -0,07R, n=658;
+venda: +0,17R, n=1711). Por isso o critério "só compra" do pré-registro original não serve de comparação justa. Mudanças:
+
+1. **O livro avaliado é compra+venda**, como no projeto (1 trade por vez por moeda). O benchmark é o Donchian compra+venda
+   do projeto nos mesmos dados (+0,106R, n=2369, 64 moedas; nas 62 moedas da Kraken: ver relatório).
+   O sinal de VENDA de cada estratégia = as MESMAS regras aplicadas ao preço invertido (K/p); a diária precisa estar 'down' (regra do projeto).
+2. O Freqtrade offline (só Kraken spot) **não vende a descoberto**. Testei o "espelho" (preço invertido rodando como compra no Freqtrade):
+   ele **superestima** a venda (+0,26R contra +0,15/0,16R da venda de verdade no mesmo Donchian). Portanto o lado VENDA e o livro
+   combinado são calculados com o simulador numpy (`np_sim.py`), que foi **validado contra o Freqtrade**: no lado COMPRA, 693 de 695 trades
+   do Freqtrade têm R idêntico (±0,001). O Freqtrade roda o lado COMPRA (e dá o detector de viés); o numpy roda COMPRA+VENDA.
+3. Continuam **26 testes** (13 estratégias × 2 variantes); a decisão de aprovação usa o livro COMBINADO de cada uma
+   (compra e venda são só diagnósticos, não testes extras). Bonferroni = 26. Demais critérios (n≥300 total e ≥100 por ano,
+   média>0 nos 2 anos a 0,15 %, média>benchmark, IC por blocos de mês corrigido, 0,30 % ainda >0, controle aleatório p≤0,05/26) iguais.
+4. Controle aleatório: sorteios de candles de entrada, **lado sorteado** (compra/venda 50/50 com a mesma proporção do livro), mesma
+   moldura, mesmo nº de trades por moeda, 2 000 sorteios.
+5. Benchmark também medido em "modo Freqtrade" (entrada no abrir seguinte): a diferença de entrada (fechamento do sinal × abertura seguinte) é reportada.
+6. Custo: aplicado depois do backtest (Freqtrade com fee 0): R = R_sem_custo − custo × entrada/risco; 0,15 % e 0,30 %.
+7. Detalhes técnicos: SHIB e BONK têm preço ~1e-5 e o Freqtrade 2026.10 quebra no arredondamento: preços ×1e6 (R não muda).
+   Stake do Freqtrade = 100 000 USD por trade (o stake de 100 USD era rejeitado pelo mínimo de ordem da Kraken em algumas moedas).

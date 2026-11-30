@@ -10,10 +10,10 @@ rompimento com fechamento de candle 4h, FVG).
 ## Fases
 1. ✅ Carteiro de e-mail (`src/mailer.py`, workflow "Enviar e-mail")
 2. ✅ Pesquisa: 12 variações testadas (treino 1º ano / prova 2º ano, custos reais).
-   Sobreviveu só o modelo **VARRIDA de liquidez** (forex e ações EUA) — ver `src/model_stats.json`
+   Aprovados: **Varrida de liquidez** (forex e ações Europa) e **Donchian 20 dias** (cripto) — ver `src/model_stats.json`
 3. ✅ Scanner automático de hora em hora (`src/scanner.py`, workflow "Scanner"),
    bloqueio 00:30–06:00 Suíça, memória no branch `estado`
-4. ⏳ Briefing de notícias 08:30 (tarefa agendada do Claude)
+4. ✅ Briefing de notícias ~08:11 dias úteis (tarefa agendada do Claude)
 5. ⏳ Uso em paper trading e ajustes
 
 ## Gestão dos sinais (`src/portfolio.py`)

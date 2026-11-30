@@ -31,7 +31,9 @@ from models import FVG_VALID_BARS, donchian_idea, fvg_idea, sweep_idea, wide_swe
 from strategy import Engine, fmt
 
 MAX_EMAILS_PER_RUN = 8
-STALE_AFTER = timedelta(hours=2)  # candle fechado há mais que isso = não alerta
+STALE_AFTER = timedelta(hours=3)  # candle fechado há mais que isso = não alerta
+# (3h e não 2h: o GitHub às vezes pula rodadas agendadas; assim nenhum candle escapa)
+LATE_AFTER = timedelta(hours=2)  # passou disso: confere se o sinal ainda vale antes de mandar
 ZRH = ZoneInfo(TZ_LOCAL)
 
 
@@ -68,21 +70,25 @@ def confidence(hist: dict | None) -> str | None:
 MORNING_MAX_AGE = timedelta(hours=8)  # na análise da manhã, olha candles da madrugada
 
 
-def night_check(idea, h1: pd.DataFrame, bar_end: pd.Timestamp) -> tuple[str, str]:
-    """Sinal de um candle da madrugada: ainda vale? Usa os candles de 1h depois dele."""
+def night_check(idea, h1: pd.DataFrame, bar_end: pd.Timestamp,
+                late: bool = False) -> tuple[str, str]:
+    """Sinal de um candle antigo (madrugada ou rodada atrasada do GitHub): ainda vale?
+    Usa os candles de 1h depois dele."""
+    quando = "desde o fechamento do candle" if late else "durante a madrugada"
     after = h1[h1.index >= bar_end]
     bull = idea.direction == "BUY"
     if len(after):
         if (bull and after["low"].min() <= idea.stop) or (not bull and after["high"].max() >= idea.stop):
-            return "done", "já bateu no stop durante a madrugada"
+            return "done", f"já bateu no stop {quando}"
         if (bull and after["high"].max() >= idea.tp1) or (not bull and after["low"].min() <= idea.tp1):
-            return "done", "já chegou no alvo (TP1) durante a madrugada"
+            return "done", f"já chegou no alvo (TP1) {quando}"
         price = float(after["close"].iloc[-1])
     else:
         price = idea.entry
     moved = ((price - idea.entry) if bull else (idea.entry - price)) / idea.risk
     when = bar_end.tz_convert(TZ_LOCAL)
-    note = (f"🌙 SINAL DA MADRUGADA — o candle 4h fechou às {when:%H:%M}.\n"
+    head = ("⏰ SINAL ATRASADO — o GitHub atrasou a análise" if late else "🌙 SINAL DA MADRUGADA")
+    note = (f"{head} — o candle 4h fechou às {when:%H:%M}.\n"
             f"   Preço agora: {fmt(price)} ({moved:+.1f}R desde a entrada sugerida).")
     if moved > 0.5:
         note += "\n   O preço já andou a favor: entrar agora tem R:R pior. Considere esperar um recuo ou pular."
@@ -232,10 +238,13 @@ def main(argv: list[str] | None = None) -> int:
                     models.annotate_pd_sess(idea, eng, t)  # etiqueta informativa PD+SESS
                 idea.confidence = conf
                 note = None
-                if morning and ends.iloc[t] < now - STALE_AFTER:
-                    status, note = night_check(idea, h1, ends.iloc[t])
+                if ends.iloc[t] < now - LATE_AFTER:
+                    status, note = night_check(idea, h1, ends.iloc[t], late=not morning)
                     if status == "done":
-                        expired.append((asset, idea, note))
+                        if morning:
+                            expired.append((asset, idea, note))
+                        else:
+                            print(f"{asset.name}: sinal atrasado não enviado ({note})")
                         continue
                 found.append((asset, idea, ends.iloc[t], hist, note))
         state[asset.name] = ends.iloc[-1].isoformat()

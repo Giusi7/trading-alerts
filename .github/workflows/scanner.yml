@@ -1,10 +1,14 @@
 name: Scanner
 
-# Roda de hora em hora. O próprio script respeita o bloqueio noturno
+# Roda 2x por hora (:17 e :47). O próprio script respeita o bloqueio noturno
 # (00:30–06:00 Suíça) e os horários de cada mercado.
+# Por que :17/:47 e 2x? O GitHub avisa que no início de cada hora os agendamentos
+# atrasam ou são descartados por excesso de uso. Fora do pico e com 2 tentativas,
+# se uma rodada for descartada a outra cobre 30 min depois. A memória (branch
+# "estado") impede e-mails duplicados: cada candle só é analisado uma vez.
 on:
   schedule:
-    - cron: "5 4-23 * * *"  # UTC: cobre 06:05–00:05 na Suíça (inverno e verão)
+    - cron: "17,47 4-23 * * *"  # UTC: cobre 06:17–00:47 na Suíça (inverno e verão)
   workflow_dispatch:
     inputs:
       dry_run:

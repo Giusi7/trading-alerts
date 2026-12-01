@@ -120,10 +120,10 @@ def morning_summary(local: datetime, analyzed: int, found: list, expired: list,
     if status:
         lines += ["", status]
     lines += ["", "Próximas análises de hoje (fechamento dos candles de 4h):",
-              "• Forex: 07:05, 11:05, 15:05, 19:05, 23:05",
-              "• Cripto: 09:05, 13:05, 17:05, 21:05",
-              "• Ações Europa: ~13:20, ~17:20, ~17:50",
-              "• Ações EUA (NYSE): 20:05, 22:05",
+              "• Forex: ~07:17, ~11:17, ~15:17, ~19:17, ~23:17",
+              "• Cripto: ~09:17, ~13:17, ~17:17, ~21:17",
+              "• Ações Europa: ~13:47, ~17:47, ~18:17",
+              "• Ações EUA (NYSE): ~19:47, ~22:17",
               "", "Briefing de notícias: por volta das 08:11."]
     return subject, "\n".join(lines)
 
@@ -164,7 +164,7 @@ def main(argv: list[str] | None = None) -> int:
     # Análise da manhã: dias úteis, na rodada das 06:xx, uma vez por dia.
     # Inclui os candles que fecharam durante o bloqueio noturno.
     today = f"{local:%Y-%m-%d}"
-    # (até as 07:59, caso o GitHub atrase a rodada das 06:05)
+    # (até as 07:59, caso o GitHub atrase ou descarte as rodadas das 06:17/06:47)
     morning = a.morning or (local.weekday() < 5 and local.hour in (6, 7)
                             and state.get("_morning") != today)
     if morning:

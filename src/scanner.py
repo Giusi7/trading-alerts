@@ -31,8 +31,9 @@ from models import FVG_VALID_BARS, donchian_idea, fvg_idea, sweep_idea, wide_swe
 from strategy import Engine, fmt
 
 MAX_EMAILS_PER_RUN = 8
-STALE_AFTER = timedelta(hours=3)  # candle fechado há mais que isso = não alerta
-# (3h e não 2h: o GitHub às vezes pula rodadas agendadas; assim nenhum candle escapa)
+STALE_AFTER = timedelta(hours=4)  # candle fechado há mais que isso = não alerta
+# (4h = 1 candle: o GitHub às vezes fica 3h+ sem rodar; assim nenhum candle escapa —
+#  sinais atrasados passam pelo night_check, que só envia se o setup ainda vale)
 LATE_AFTER = timedelta(hours=2)  # passou disso: confere se o sinal ainda vale antes de mandar
 ZRH = ZoneInfo(TZ_LOCAL)
 

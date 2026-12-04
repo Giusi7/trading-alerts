@@ -20,6 +20,9 @@ rompimento com fechamento de candle 4h, FVG).
 Qualidade antes de quantidade. Saldo da conta demo: 2000 CHF (`BALANCE_CHF` em `src/config.py`).
 - **Só modelos aprovados no backtest:** Varrida de liquidez (forex e ações Europa) = ALTA, risco 2%;
   Donchian em cripto = MÉDIA, risco 0,5%. FVG, Varrida ampla e confiança BAIXA não alertam mais.
+- **Cripto ALTA (dez/2026):** Donchian de VENDA com preço não esticado (≤ 2,5 ATR da EMA20) = ALTA,
+  risco 2% (`src/crypto_alta_research.py`: +0,44R treino / +0,31R prova, 797 trades). Compras
+  Donchian continuam MÉDIA. Sinais de cripto não ocupam as 12 vagas do mês do forex/ações.
 - **Até 12 sinais por mês.** MÉDIA só até o 8º; depois do 12º só ALTA com R:R ≥ 1:2.5.
 - **Sem apostas repetidas:** 1 trade por ativo, 1 por moeda/direção no forex (EUR/USD e AUD/USD
   comprados = mesma aposta contra o dólar), no máximo 4 abertos (3 criptos).

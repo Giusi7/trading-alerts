@@ -15,7 +15,7 @@ import numpy as np
 
 import data
 from config import TZ_LOCAL, WATCHLIST
-from models import donchian_idea, fvg_fill, fvg_idea, sweep_idea, wide_sweep_idea
+from models import donchian_alta, donchian_idea, fvg_fill, fvg_idea, sweep_idea, wide_sweep_idea
 from research import Trade, cost_price, simulate, st
 from strategy import Engine
 
@@ -43,7 +43,7 @@ def timing(sel: list[dict]) -> dict:
 
 
 def trades_for(eng: Engine, asset) -> dict[str, list[dict]]:
-    out = {"VARRIDA": [], "VARRIDA_AMPLA": [], "DONCHIAN": [], "FVG": []}
+    out = {"VARRIDA": [], "VARRIDA_AMPLA": [], "DONCHIAN": [], "DONCHIAN_ALTA": [], "FVG": []}
     cost = lambda p: cost_price(asset, p)  # noqa: E731
 
     # VARRIDA: entrada a mercado no fechamento
@@ -98,6 +98,8 @@ def trades_for(eng: Engine, asset) -> dict[str, list[dict]]:
         out["DONCHIAN"].append({"asset": asset.name, "market": asset.market,
                                 "time": tr.time, "r": res[0],
                  "hours": hrs(eng, tr.idx, res[1])})
+        if donchian_alta(eng, t, idea):  # subconjunto ALTA (venda + não esticado)
+            out["DONCHIAN_ALTA"].append(out["DONCHIAN"][-1])
         busy = res[1]
 
     # FVG: ordem limite; executa se o preço voltar ao meio do FVG
@@ -142,7 +144,7 @@ def clean(s: dict) -> dict:
 
 def main() -> int:
     os.makedirs("results", exist_ok=True)
-    rows = {"VARRIDA": [], "VARRIDA_AMPLA": [], "DONCHIAN": [], "FVG": []}
+    rows = {"VARRIDA": [], "VARRIDA_AMPLA": [], "DONCHIAN": [], "DONCHIAN_ALTA": [], "FVG": []}
     first = last = None
     for a in WATCHLIST:
         try:

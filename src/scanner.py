@@ -237,6 +237,11 @@ def main(argv: list[str] | None = None) -> int:
                     continue
                 if idea.model == "VARRIDA" and asset.market == "forex":
                     models.annotate_pd_sess(idea, eng, t)  # etiqueta informativa PD+SESS
+                if (asset.market == "crypto" and conf == "MÉDIA"
+                        and models.donchian_alta(eng, t, idea)):
+                    # subconjunto aprovado como ALTA (crypto_alta_research): usa o histórico dele
+                    conf = "ALTA"
+                    hist = {**(hist or {}), **stats.get("DONCHIAN_ALTA", {}).get("crypto", {})}
                 idea.confidence = conf
                 note = None
                 if ends.iloc[t] < now - LATE_AFTER:

@@ -88,3 +88,26 @@ dfl = pd.DataFrame({"end": pd.date_range("2026-11-18 20:00", periods=2, freq="4h
 dl = pf.resolve(s, fil, dfl, pd.Timestamp("2026-11-20", tz="UTC"))
 assert dl and dl[0]["outcome"] == "STOP" and dl[0]["r"] is None  # 0.62 >= stop 0.61
 print("portfolio: todos os testes passaram")
+
+# forex é o foco nº 1: sinais de cripto não ocupam as vagas do mês do forex
+cr = lambda n: NS(name=n, market="crypto", currency="USD")  # noqa: E731
+s = {}
+for i in range(pf.MONTHLY_LIMIT):
+    t = add(s, cr(f"C{i}/USD"), "SELL", model="DONCHIAN")
+    t["status"] = "closed"
+    t["r"] = 0.5
+assert pf.admit(s, fx("EUR/USD"), idea("BUY", rr=2.0), "A", M) is None  # forex ainda tem vaga
+assert pf.admit(s, cr("BTC/USD"), idea("SELL", rr=2.0, model="DONCHIAN"), "A", M)  # cripto: cota cheia
+
+# filtro ALTA do Donchian em cripto: só VENDA e preço não esticado
+import numpy as np  # noqa: E402
+import models  # noqa: E402
+c = np.linspace(100, 90, 200)
+eng = NS(c=c, atr=np.full(200, 1.0))
+sell = NS(model="DONCHIAN", direction="SELL", reasons=[])
+assert models.donchian_alta(eng, 199, sell) and sell.reasons
+assert not models.donchian_alta(eng, 199, NS(model="DONCHIAN", direction="BUY", reasons=[]))
+c2 = c.copy()
+c2[-1] = 80  # despencou 10 ATR de uma vez: esticado demais
+assert not models.donchian_alta(NS(c=c2, atr=np.full(200, 1.0)), 199, NS(model="DONCHIAN", direction="SELL", reasons=[]))
+print("filtro ALTA cripto e vagas do forex: ok")

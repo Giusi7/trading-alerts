@@ -291,3 +291,30 @@ def donchian_idea(eng: Engine, t: int) -> Idea | None:
            "Stop = 2 ATR; alvo testado = 2R (TP2 em 3R é opcional)"]
     return Idea("DONCHIAN", "BUY" if bull else "SELL", "MERCADO", t, entry, stop,
                 entry + sign * 2 * risk, entry + sign * 3 * risk, why)
+
+
+# ---------------------------------------------------------------- Donchian cripto: filtro ALTA
+ALTA_MAX_STRETCH = 2.5  # fechamento a no máximo 2.5 ATR da EMA20 (4h)
+
+
+def donchian_stretch(eng: Engine, t: int, bull: bool) -> float:
+    """Quantos ATR o fechamento está além da EMA20 (4h), no sentido do rompimento."""
+    k = 2 / 21
+    ema = eng.c[0]
+    for x in eng.c[1:t + 1]:
+        ema = ema + k * (x - ema)
+    return (eng.c[t] - ema) * (1 if bull else -1) / eng.atr[t]
+
+
+def donchian_alta(eng: Engine, t: int, idea: Idea) -> bool:
+    """Filtro ALTA do Donchian em cripto (pesquisa crypto_alta_research, treino E prova):
+    VENDA + preço NÃO esticado (≤ 2.5 ATR da EMA20) → +0.44R treino / +0.31R prova, 797 trades.
+    Compras com o mesmo filtro deram -0.14R → continuam MÉDIA (não viram ALTA)."""
+    if idea.model != "DONCHIAN" or idea.direction != "SELL":
+        return False
+    s = donchian_stretch(eng, t, False)
+    if s >= ALTA_MAX_STRETCH:
+        return False
+    idea.reasons.append(f"🏆 Filtro ALTA: venda com preço não esticado ({s:.1f} ATR da EMA20, "
+                        f"limite {ALTA_MAX_STRETCH}) — no teste de 2 anos: +0,36R por trade")
+    return True

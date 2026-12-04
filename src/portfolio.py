@@ -93,7 +93,11 @@ def admit(state: dict, asset, idea, tr: str, month: str) -> str | None:
     realized = month_realized_r(state, month)
     if realized <= MONTH_STOP_R:
         return f"pausa do mês: já fechou {realized:+.1f}R (limite {MONTH_STOP_R:+.0f}R)"
-    n = len(month_trades(state, month))
+    trades = month_trades(state, month)
+    if asset.market != "crypto":
+        # forex é o foco nº 1: sinais de cripto não ocupam as vagas do mês do forex/ações
+        trades = [t for t in trades if t["market"] != "crypto"]
+    n = len(trades)
     if tr == "B" and n >= MEDIA_UNTIL:
         return f"cota: sinais MÉDIA só até o {MEDIA_UNTIL}º do mês (já enviei {n})"
     if tr == "A" and n >= MONTHLY_LIMIT and idea.rr1 < BEYOND_LIMIT_MIN_RR:

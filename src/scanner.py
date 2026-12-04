@@ -282,7 +282,7 @@ def main(argv: list[str] | None = None) -> int:
         asset, idea, bar_end, hist, _ = x
         why = portfolio.admit(state, asset, idea, portfolio.tier(idea.model, idea.confidence), month)
         if why:
-            print(f"{asset.name}: sinal {idea.model} NÃO enviado — {why}")
+            print(f"{asset.name}: sinal {idea.model} ({idea.confidence}) NÃO enviado — {why}")
             rejected.append(x)
             continue
         portfolio.record(state, asset, idea, bar_end, hist, RISK_PCT[idea.confidence], now)

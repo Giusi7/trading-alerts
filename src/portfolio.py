@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import pandas as pd
 
-from config import (BEYOND_LIMIT_MIN_RR, MAX_OPEN_CRYPTO, MAX_OPEN_TRADES, MEDIA_UNTIL,
+from config import (BEYOND_LIMIT_MIN_RR, MAX_OPEN_CRYPTO, MAX_OPEN_TRADES, MEDIA_UNTIL, RISK_PCT,
                     MONTH_STOP_R, MONTHLY_LIMIT, TZ_LOCAL)
 from research import cost_price
 from strategy import fmt
@@ -59,8 +59,18 @@ def open_trades(state: dict) -> list[dict]:
     return [t for t in state.get("_trades", []) if t["status"] == "open"]
 
 
-def conflict(state: dict, asset, direction: str) -> str | None:
+def is_alta(t: dict) -> bool:
+    if t.get("conf"):
+        return t["conf"] == "ALTA"
+    return t.get("risk_pct", 0) >= RISK_PCT["ALTA"]  # trades antigos, sem o campo "conf"
+
+
+def conflict(state: dict, asset, direction: str, alta_only: bool = False) -> str | None:
+    """alta_only: para sinais ALTA só contam os trades ALTA abertos (os MÉDIA não ocupam vaga
+    de um ALTA — o usuário opera só os ALTA)."""
     opened = open_trades(state)
+    if alta_only:
+        opened = [t for t in opened if is_alta(t)]
     if any(t["asset"] == asset.name for t in opened):
         return "já há trade aberto neste ativo"
     if len(opened) >= MAX_OPEN_TRADES:
@@ -98,12 +108,14 @@ def admit(state: dict, asset, idea, tr: str, month: str) -> str | None:
         # forex é o foco nº 1: sinais de cripto não ocupam as vagas do mês do forex/ações
         trades = [t for t in trades if t["market"] != "crypto"]
     n = len(trades)
+    if tr == "B" and any(is_alta(t) for t in open_trades(state)):
+        return "prioridade ALTA: MÉDIA só é enviado quando não há nenhum trade ALTA aberto"
     if tr == "B" and n >= MEDIA_UNTIL:
         return f"cota: sinais MÉDIA só até o {MEDIA_UNTIL}º do mês (já enviei {n})"
     if tr == "A" and n >= MONTHLY_LIMIT and idea.rr1 < BEYOND_LIMIT_MIN_RR:
         return (f"cota: já enviei {n} sinais no mês; depois de {MONTHLY_LIMIT} só ALTA com "
                 f"R:R ≥ 1:{BEYOND_LIMIT_MIN_RR:g} (este tem 1:{idea.rr1:.1f})")
-    return conflict(state, asset, idea.direction)
+    return conflict(state, asset, idea.direction, alta_only=tr == "A")
 
 
 def status_line(state: dict, month: str) -> str:
@@ -120,6 +132,7 @@ def record(state: dict, asset, idea, bar_end, hist, risk_pct: float, now) -> dic
     t = {"asset": asset.name, "market": asset.market, "model": idea.model, "dir": idea.direction,
          "entry": float(idea.entry), "stop": float(idea.stop), "tp1": float(idea.tp1),
          "rr1": round(float(idea.rr1), 2), "risk_pct": risk_pct,
+         "conf": getattr(idea, "confidence", None),
          "since": pd.Timestamp(bar_end).isoformat(), "opened": pd.Timestamp(now).isoformat(),
          "tags": dict(getattr(idea, "tags", {}) or {}),  # ex.: {"pd_sess": True} para medir depois
          "status": "open", "r": None, "closed": None, "outcome": None}

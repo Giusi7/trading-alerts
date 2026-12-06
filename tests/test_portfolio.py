@@ -111,3 +111,21 @@ c2 = c.copy()
 c2[-1] = 80  # despencou 10 ATR de uma vez: esticado demais
 assert not models.donchian_alta(NS(c=c2, atr=np.full(200, 1.0)), 199, NS(model="DONCHIAN", direction="SELL", reasons=[]))
 print("filtro ALTA cripto e vagas do forex: ok")
+
+# prioridade ALTA: MÉDIA não ocupa vaga de ALTA; MÉDIA só sai sem nenhum ALTA aberto
+med = lambda d="SELL": NS(direction=d, rr1=2.0, model="DONCHIAN", entry=1.1, stop=1.2,  # noqa: E731
+                         tp1=0.9, confidence="MÉDIA")
+s = {}
+for n in ("XMR/USD", "INJ/USD", "SOL/USD"):
+    pf.record(s, cr(n), med(), pd.Timestamp("2026-12-05 10:00", tz="UTC"), None, 0.5,
+              pd.Timestamp("2026-12-05T10:00:00+00:00"))
+D = "2026-12"
+assert pf.admit(s, cr("ARB/USD"), idea("SELL", rr=2.0, model="DONCHIAN"), "A", D) is None  # ALTA passa
+assert pf.admit(s, cr("INJ/USD"), idea("SELL", rr=2.0, model="DONCHIAN"), "A", D) is None  # mesmo ativo de um MÉDIA
+assert "criptos" in pf.admit(s, cr("DOT/USD"), med(), "B", D)  # MÉDIA ainda respeita as 3 vagas
+s2 = {}
+pf.record(s2, cr("XDC/USD"), idea("SELL", rr=2.0, model="DONCHIAN"), pd.Timestamp("2026-12-05", tz="UTC"),
+          None, 2.0, pd.Timestamp("2026-12-05T10:00:00+00:00"))
+assert "prioridade ALTA" in pf.admit(s2, cr("DOT/USD"), med(), "B", D)  # há ALTA aberto: MÉDIA não sai
+assert pf.is_alta({"risk_pct": 2.0}) and not pf.is_alta({"risk_pct": 0.5})  # trades antigos
+print("prioridade ALTA: ok")

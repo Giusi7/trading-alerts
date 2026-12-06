@@ -9,7 +9,7 @@ on:
         description: "research (variações) ou model_stats (histórico dos 2 modelos)"
         default: model_stats
         type: choice
-        options: [model_stats, crypto_alta_research, research, check_tickers, confirm_research, zeiierman_research, signal_research, crypto_research, weekend_estimate, weekday_estimate, watch]
+        options: [model_stats, trade_review, crypto_alta_research, research, check_tickers, confirm_research, zeiierman_research, signal_research, crypto_research, weekend_estimate, weekday_estimate, watch]
 
 permissions:
   contents: write
@@ -29,6 +29,8 @@ jobs:
           python-version: "3.12"
           cache: pip
       - run: pip install -r requirements.txt
+      - name: Carregar memória (só leitura, para a revisão de trades)
+        run: git fetch -q origin estado && git show origin/estado:state.json > state.json || true
       - name: Rodar backtest
         run: python src/${{ inputs.script }}.py
       - name: Resumo na página do GitHub

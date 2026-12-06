@@ -131,6 +131,24 @@ def timing_lines(hist: dict | None, bar_end, rr1: float | None = None) -> list[s
     return out
 
 
+def max_leverage(entry: float, stop: float) -> int:
+    """Alavancagem máxima para o stop ser atingido ANTES da liquidação (com folga de 20%
+    para a margem de manutenção da corretora)."""
+    dist = abs(entry - stop) / entry * 100
+    return max(1, int(80 / dist)) if dist > 0 else 1
+
+
+def leverage_lines(asset: Asset, idea) -> list[str]:
+    """Só informativo, para cripto: o stop cripto costuma ficar a 4–8%, e com alavancagem
+    alta a corretora liquida antes do stop."""
+    if asset.market != "crypto":
+        return []
+    dist = abs(idea.entry - idea.stop) / idea.entry * 100
+    lev = max_leverage(idea.entry, idea.stop)
+    return [f"⚠️ Alavancagem: o stop está a {dist:.1f}% — use no máximo ~{lev}x para o stop funcionar",
+            f"   (com mais que isso a corretora liquida antes do stop; ex.: 50x liquida com ~2% contra)"]
+
+
 def format_idea(asset: Asset, idea, tf: str, rates: dict[str, float], news_line: str,
                 hist: dict | None, valid_until: str | None = None,
                 bar_end=None) -> tuple[str, str]:
@@ -164,6 +182,7 @@ def format_idea(asset: Asset, idea, tf: str, rates: dict[str, float], news_line:
         f"TP1:       {fmt(idea.tp1)}  ({_dist(asset, idea.entry, idea.tp1)}) → R:R 1:{idea.rr1:.1f}",
         f"TP2:       {fmt(idea.tp2)}  ({_dist(asset, idea.entry, idea.tp2)}) → R:R 1:{idea.rr2:.1f}",
         f"Posição:   {pos_txt}  → risco {real_risk / chf_usd(rates):.0f} CHF ({pct:g}%)",
+        *leverage_lines(asset, idea),
         *timing_lines(hist, bar_end, idea.rr1),
         "",
         "Por quê:",

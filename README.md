@@ -26,6 +26,7 @@ Qualidade antes de quantidade. Saldo da conta demo: 2000 CHF (`BALANCE_CHF` em `
 - **Prioridade ALTA (dez/2026, pedido do usuário):** MÉDIA só é enviado quando não há nenhum trade
   ALTA aberto, e os MÉDIA não ocupam as vagas (3 cripto / 4 no total) dos sinais ALTA.
 - **MUITO ALTA (quando existir):** ganha 1 vaga extra de trade aberto, além dos limites normais.
+- **64 criptos todos os dias** (dez/2026): as 39 extras não ficam mais só no fim de semana.
 - **Até 12 sinais por mês.** MÉDIA só até o 8º; depois do 12º só ALTA com R:R ≥ 1:2.5.
 - **Sem apostas repetidas:** 1 trade por ativo, 1 por moeda/direção no forex (EUR/USD e AUD/USD
   comprados = mesma aposta contra o dólar), no máximo 4 abertos (3 criptos).

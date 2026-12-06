@@ -25,7 +25,7 @@ import data
 import news
 from alerts import format_idea
 import portfolio
-from config import BALANCE_CHF, NIGHT_BLOCK, RISK_PCT, TZ_LOCAL, WATCHLIST
+from config import BALANCE_CHF, EXTRA_CRYPTO_EVERY_DAY, NIGHT_BLOCK, RISK_PCT, TZ_LOCAL, WATCHLIST
 import models
 from models import FVG_VALID_BARS, donchian_idea, fvg_idea, sweep_idea, wide_sweep_idea
 from strategy import Engine, fmt
@@ -45,7 +45,7 @@ def in_night_block(local: datetime) -> bool:
 
 
 def market_open_today(asset, local: datetime) -> bool:
-    if asset.weekend_only:  # criptos extras: só sábado e domingo
+    if asset.weekend_only and not EXTRA_CRYPTO_EVERY_DAY:  # criptos extras: só sábado e domingo
         return local.weekday() >= 5
     if asset.market == "crypto":
         return True

@@ -44,7 +44,7 @@ def tier(model: str, conf: str | None) -> str | None:
     """'A' (ALTA), 'B' (MÉDIA) ou None (não alerta)."""
     if model not in APPROVED_MODELS:
         return None
-    return {"ALTA": "A", "MÉDIA": "B"}.get(conf or "")
+    return {"MUITO ALTA": "A", "ALTA": "A", "MÉDIA": "B"}.get(conf or "")
 
 
 # ---------------------------------------------------------------- exposição
@@ -61,11 +61,12 @@ def open_trades(state: dict) -> list[dict]:
 
 def is_alta(t: dict) -> bool:
     if t.get("conf"):
-        return t["conf"] == "ALTA"
+        return t["conf"] in ("ALTA", "MUITO ALTA")
     return t.get("risk_pct", 0) >= RISK_PCT["ALTA"]  # trades antigos, sem o campo "conf"
 
 
-def conflict(state: dict, asset, direction: str, alta_only: bool = False) -> str | None:
+def conflict(state: dict, asset, direction: str, alta_only: bool = False,
+             extra: int = 0) -> str | None:
     """alta_only: para sinais ALTA só contam os trades ALTA abertos (os MÉDIA não ocupam vaga
     de um ALTA — o usuário opera só os ALTA)."""
     opened = open_trades(state)
@@ -73,8 +74,8 @@ def conflict(state: dict, asset, direction: str, alta_only: bool = False) -> str
         opened = [t for t in opened if is_alta(t)]
     if any(t["asset"] == asset.name for t in opened):
         return "já há trade aberto neste ativo"
-    if len(opened) >= MAX_OPEN_TRADES:
-        return f"já há {len(opened)} trades abertos (limite {MAX_OPEN_TRADES})"
+    if len(opened) >= MAX_OPEN_TRADES + extra:
+        return f"já há {len(opened)} trades abertos (limite {MAX_OPEN_TRADES + extra})"
     if asset.market == "forex":
         new = exposure(asset.name, direction)
         for t in opened:
@@ -84,7 +85,7 @@ def conflict(state: dict, asset, direction: str, alta_only: bool = False) -> str
                 if new.get(ccy) == sign:
                     lado = "comprada" if sign > 0 else "vendida"
                     return f"já há posição {lado} em {ccy} ({t['asset']}): seria a mesma aposta"
-    if asset.market == "crypto" and sum(t["market"] == "crypto" for t in opened) >= MAX_OPEN_CRYPTO:
+    if asset.market == "crypto" and sum(t["market"] == "crypto" for t in opened) >= MAX_OPEN_CRYPTO + extra:
         return f"já há {MAX_OPEN_CRYPTO} criptos abertas (se movem em bloco)"
     return None
 
@@ -115,7 +116,10 @@ def admit(state: dict, asset, idea, tr: str, month: str) -> str | None:
     if tr == "A" and n >= MONTHLY_LIMIT and idea.rr1 < BEYOND_LIMIT_MIN_RR:
         return (f"cota: já enviei {n} sinais no mês; depois de {MONTHLY_LIMIT} só ALTA com "
                 f"R:R ≥ 1:{BEYOND_LIMIT_MIN_RR:g} (este tem 1:{idea.rr1:.1f})")
-    return conflict(state, asset, idea.direction, alta_only=tr == "A")
+    # MUITO ALTA ganha 1 vaga extra (pedido do usuário): passa mesmo com as vagas normais cheias.
+    # As travas de mesmo ativo / mesma moeda e a pausa do mês continuam valendo.
+    extra = 1 if getattr(idea, "confidence", None) == "MUITO ALTA" else 0
+    return conflict(state, asset, idea.direction, alta_only=tr == "A", extra=extra)
 
 
 def status_line(state: dict, month: str) -> str:

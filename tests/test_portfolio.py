@@ -129,3 +129,17 @@ pf.record(s2, cr("XDC/USD"), idea("SELL", rr=2.0, model="DONCHIAN"), pd.Timestam
 assert "prioridade ALTA" in pf.admit(s2, cr("DOT/USD"), med(), "B", D)  # há ALTA aberto: MÉDIA não sai
 assert pf.is_alta({"risk_pct": 2.0}) and not pf.is_alta({"risk_pct": 0.5})  # trades antigos
 print("prioridade ALTA: ok")
+
+# MUITO ALTA: 1 vaga extra além dos limites normais
+s = {}
+for n in ("A/USD", "B/USD", "C/USD"):
+    pf.record(s, cr(n), idea("SELL", rr=2.0, model="DONCHIAN"), pd.Timestamp("2026-12-05", tz="UTC"),
+              None, 2.0, pd.Timestamp("2026-12-05T10:00:00+00:00"))
+assert pf.admit(s, cr("D/USD"), idea("SELL", rr=2.0, model="DONCHIAN"), "A", "2026-12")  # ALTA: cheio
+ma = NS(direction="SELL", rr1=2.0, model="DONCHIAN", entry=1.1, stop=1.2, tp1=0.9, confidence="MUITO ALTA")
+assert pf.tier("DONCHIAN", "MUITO ALTA") == "A"
+assert pf.admit(s, cr("D/USD"), ma, "A", "2026-12") is None  # MUITO ALTA usa a vaga extra
+pf.record(s, cr("D/USD"), ma, pd.Timestamp("2026-12-05", tz="UTC"), None, 2.0,
+          pd.Timestamp("2026-12-05T10:00:00+00:00"))
+assert pf.admit(s, cr("E/USD"), ma, "A", "2026-12")  # só 1 vaga extra
+print("vaga extra MUITO ALTA: ok")

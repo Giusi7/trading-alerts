@@ -18,7 +18,7 @@ from config import TZ_LOCAL, WATCHLIST
 from models import donchian_stretch
 from strategy import Engine
 
-REVIEW = os.environ.get("REVIEW", "XDC/USD,INJ/USD,XMR/USD")
+REVIEW = os.environ.get("REVIEW", "GBP/USD")
 
 
 def main() -> int:

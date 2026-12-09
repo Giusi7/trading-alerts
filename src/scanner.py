@@ -236,7 +236,11 @@ def main(argv: list[str] | None = None) -> int:
                     print(f"{asset.name}: {idea.model} ignorado (confiança {conf} em {asset.market})")
                     continue
                 if idea.model == "VARRIDA" and asset.market == "forex":
-                    models.annotate_pd_sess(idea, eng, t)  # etiqueta informativa PD+SESS
+                    models.annotate_pd_sess(idea, eng, t)  # etiqueta PD+SESS
+                    if conf == "ALTA" and idea.tags.get("pd_sess"):
+                        # MUITO ALTA (muito_alta_research, dez/2026): usa o histórico desse subconjunto
+                        conf = "MUITO ALTA"
+                        hist = {**(hist or {}), **stats.get("VARRIDA_PDSESS", {}).get("forex", {})}
                 if (asset.market == "crypto" and conf == "MÉDIA"
                         and models.donchian_alta(eng, t, idea)):
                     # subconjunto aprovado como ALTA (crypto_alta_research): usa o histórico dele

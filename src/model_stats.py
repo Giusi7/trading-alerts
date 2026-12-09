@@ -15,7 +15,7 @@ import numpy as np
 
 import data
 from config import TZ_LOCAL, WATCHLIST
-from models import donchian_alta, donchian_idea, fvg_fill, fvg_idea, sweep_idea, wide_sweep_idea
+from models import donchian_alta, donchian_idea, pd_sess_confluence, fvg_fill, fvg_idea, sweep_idea, wide_sweep_idea
 from research import Trade, cost_price, simulate, st
 from strategy import Engine
 
@@ -43,7 +43,7 @@ def timing(sel: list[dict]) -> dict:
 
 
 def trades_for(eng: Engine, asset) -> dict[str, list[dict]]:
-    out = {"VARRIDA": [], "VARRIDA_AMPLA": [], "DONCHIAN": [], "DONCHIAN_ALTA": [], "FVG": []}
+    out = {"VARRIDA": [], "VARRIDA_PDSESS": [], "VARRIDA_AMPLA": [], "DONCHIAN": [], "DONCHIAN_ALTA": [], "FVG": []}
     cost = lambda p: cost_price(asset, p)  # noqa: E731
 
     # VARRIDA: entrada a mercado no fechamento
@@ -62,6 +62,8 @@ def trades_for(eng: Engine, asset) -> dict[str, list[dict]]:
         out["VARRIDA"].append({"asset": asset.name, "market": asset.market,
                                "time": tr.time, "r": res[0],
                  "hours": hrs(eng, tr.idx, res[1])})
+        if asset.market == "forex" and all(pd_sess_confluence(eng, t, idea.direction == "BUY")):
+            out["VARRIDA_PDSESS"].append(out["VARRIDA"][-1])  # subconjunto MUITO ALTA
         busy = res[1]
 
     # VARRIDA AMPLA (extra): só os sinais que a Varrida atual não pega
@@ -144,7 +146,7 @@ def clean(s: dict) -> dict:
 
 def main() -> int:
     os.makedirs("results", exist_ok=True)
-    rows = {"VARRIDA": [], "VARRIDA_AMPLA": [], "DONCHIAN": [], "DONCHIAN_ALTA": [], "FVG": []}
+    rows = {"VARRIDA": [], "VARRIDA_PDSESS": [], "VARRIDA_AMPLA": [], "DONCHIAN": [], "DONCHIAN_ALTA": [], "FVG": []}
     first = last = None
     for a in WATCHLIST:
         try:

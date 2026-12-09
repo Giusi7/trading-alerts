@@ -95,21 +95,19 @@ def pd_sess_confluence(eng: Engine, t: int, bull: bool) -> tuple[bool, bool]:
 
 
 def annotate_pd_sess(idea: "Idea", eng: Engine, t: int) -> None:
-    """Etiqueta INFORMATIVA da Varrida em forex: PD+SESS. Em observação: no estudo de 2 anos
-    (48 trades) deu +0.64R contra +0.35R da Varrida em geral, mas o intervalo de confiança
-    encosta em zero e a correção por testes múltiplos não confirmou. Não muda o risco."""
+    """Etiqueta PD+SESS da Varrida em forex. Confirmada em dez/2026 (muito_alta_research, treino
+    E prova): +0.78R / +0.72R, 45 trades, 53% de acerto → o scanner marca como MUITO ALTA."""
     pd_ok, sess = pd_sess_confluence(eng, t, idea.direction == "BUY")
     idea.tags["pd_sess"] = bool(pd_ok and sess)
     if pd_ok and sess:
         idea.reasons.append(
-            "🔎 Confluência PD+SESS: SIM ✅ (Premium/Discount a favor + candle fechou na sessão "
-            "Londres/NY). No estudo de 2 anos esses sinais deram +0.64R (48 trades) contra +0.35R da "
-            "Varrida em geral. Ainda é hipótese em observação: não muda o tamanho da posição.")
+            "⭐ Confluência PD+SESS: SIM ✅ (Premium/Discount a favor + candle fechou na sessão "
+            "Londres/NY) → MUITO ALTA. No teste de 2 anos: +0.78R no 1º ano e +0.72R no 2º "
+            "(45 trades, 53% de acerto) contra +0.29R dos outros ALTA do forex.")
     else:
         idea.reasons.append(
             f"🔎 Confluência PD+SESS: não (Premium/Discount a favor: {'sim' if pd_ok else 'não'} · "
-            f"fechou na sessão Londres/NY: {'sim' if sess else 'não'}). Em observação: a Varrida em "
-            "geral deu +0.35R no estudo.")
+            f"fechou na sessão Londres/NY: {'sim' if sess else 'não'}) → fica ALTA (não MUITO ALTA).")
 
 
 def sweep_idea(eng: Engine, t: int, displacement: bool = False, pd_zone: bool = False,

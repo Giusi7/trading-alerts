@@ -25,7 +25,10 @@ Qualidade antes de quantidade. Saldo da conta demo: 2000 CHF (`BALANCE_CHF` em `
   Donchian continuam MÉDIA. Sinais de cripto não ocupam as 12 vagas do mês do forex/ações.
 - **Prioridade ALTA (dez/2026, pedido do usuário):** MÉDIA só é enviado quando não há nenhum trade
   ALTA aberto, e os MÉDIA não ocupam as vagas (3 cripto / 4 no total) dos sinais ALTA.
-- **MUITO ALTA (quando existir):** ganha 1 vaga extra de trade aberto, além dos limites normais.
+- **MUITO ALTA ⭐ (dez/2026):** Varrida em forex com a confluência PD+SESS (Premium/Discount a favor +
+  candle fechado na sessão Londres/NY). `src/muito_alta_research.py`: +0,78R no 1º ano e +0,72R no 2º
+  (45 trades, 53% de acerto) contra +0,29R dos outros ALTA do forex. Risco sugerido 2% (teto) e
+  1 vaga extra de trade aberto, além dos limites normais.
 - **64 criptos todos os dias** (dez/2026): as 39 extras não ficam mais só no fim de semana.
 - **Aviso de notícias durante o trade (dez/2026):** o alerta lista as notícias de alto impacto dos próximos
   3 dias (o trade pode ainda estar aberto). Só informativo.
@@ -37,7 +40,7 @@ Qualidade antes de quantidade. Saldo da conta demo: 2000 CHF (`BALANCE_CHF` em `
   custos descontados) e o 1º dia do mês seguinte chega um relatório em R e em CHF.
 - **Aviso de fechamento:** quando um trade acompanhado bate no stop, no alvo ou no prazo, chega um
   e-mail curto com o resultado em R e em CHF.
-- **Etiqueta PD+SESS (só informativa):** nos sinais da Varrida em forex, o alerta diz se há a confluência
+- **Etiqueta PD+SESS (histórico; desde dez/2026 vira MUITO ALTA, ver acima):** nos sinais da Varrida em forex, o alerta diz se há a confluência
   Premium/Discount a favor + candle fechado na sessão Londres/NY. No estudo de 2 anos (48 trades) deu
   +0.64R contra +0.35R da Varrida em geral, mas ainda é hipótese (ver `results/research_vectorbt.md` na
   branch `claude/pesquisa-vectorbt`). Não muda o risco; a etiqueta fica guardada em cada trade do

@@ -138,7 +138,8 @@ def format_idea(asset: Asset, idea, tf: str, rates: dict[str, float], news_line:
     icon, word = ("🟢", "COMPRA") if buy else ("🔴", "VENDA")
     limit = idea.order == "LIMITE"
     subject = (f"{icon} {word}{' LIMITE' if limit else ''} {asset.name} {tf} — "
-               f"{MODEL_NAME[idea.model]} — Confiança {idea.confidence}")
+               f"{MODEL_NAME[idea.model]} — Confiança {idea.confidence}"
+               f"{' ⭐' if idea.confidence == 'MUITO ALTA' else ''}")
     pos_txt, real_risk, pct = position(asset, idea, rates)
     inval_side = "abaixo" if buy else "acima"
 

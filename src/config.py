@@ -16,7 +16,7 @@ RISK_PCT = {
     "BAIXA": 0.25,  # não é mais enviado (sem vantagem comprovada)
     "MÉDIA": 0.5,
     "ALTA": 2.0,  # só a Varrida em forex/ações Europa (+0.34R / +0.23R no backtest)
-    "MUITO ALTA": 2.0,  # teto máximo (não é usado hoje)
+    "MUITO ALTA": 2.0,  # Varrida forex com PD+SESS (dez/2026): teto de 2%, ganha 1 vaga extra
 }
 
 # ---------------------------------------------------------------- gestão dos sinais

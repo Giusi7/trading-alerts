@@ -151,6 +151,8 @@ gbp = NS(name="GBP/USD", news_ccy=("GBP", "USD"))
 ev = [{"title": "FOMC Statement", "ccy": "USD", "impact": "High", "time": T("2026-12-09 19:00")},
       {"title": "BOJ", "ccy": "JPY", "impact": "High", "time": T("2026-12-08 03:00")}]
 txt = news.news_line(ev, gbp, T("2026-12-07 10:05"))
-assert "Durante o trade" in txt and "FOMC" in txt and "BOJ" not in txt
-assert "nenhuma notícia" in news.news_line(ev, gbp, T("2026-12-09 20:00"))
+assert "SAIR ANTES" in txt and "Decisão de juros" in txt and "qua às 20:00" in txt
+assert news.news_line(ev, gbp, T("2026-12-09 21:00")) == ""  # nada a fazer = nada no e-mail
+assert "daqui a pouco" in news.news_line(ev, gbp, T("2026-12-09 17:00"))
+assert news.news_line(None, gbp, T("2026-12-09 17:00")) == ""
 print("aviso de notícias durante o trade: ok")

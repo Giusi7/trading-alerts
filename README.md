@@ -30,7 +30,8 @@ Qualidade antes de quantidade. Saldo da conta demo: 2000 CHF (`BALANCE_CHF` em `
   (45 trades, 53% de acerto) contra +0,29R dos outros ALTA do forex. Risco sugerido 2% (teto) e
   1 vaga extra de trade aberto, além dos limites normais.
 - **64 criptos todos os dias** (dez/2026): as 39 extras não ficam mais só no fim de semana.
-- **Aviso de notícias durante o trade (dez/2026):** o alerta lista as notícias de alto impacto dos próximos
+- **Aviso de notícias (dez/2026):** só aparece quando há algo a fazer — esperar para entrar (notícia forte
+  em até 4h) ou "SAIR ANTES" (notícia forte nos próximos 3 dias, com o trade talvez ainda aberto). Antes: listava as dos próximos
   3 dias (o trade pode ainda estar aberto). Só informativo.
 - **Até 12 sinais por mês.** MÉDIA só até o 8º; depois do 12º só ALTA com R:R ≥ 1:2.5.
 - **Sem apostas repetidas:** 1 trade por ativo, 1 por moeda/direção no forex (EUR/USD e AUD/USD

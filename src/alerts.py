@@ -170,7 +170,7 @@ def format_idea(asset: Asset, idea, tf: str, rates: dict[str, float], news_line:
         "Por quê:",
         *[f"• {r}" for r in idea.reasons],
         "",
-        news_line,
+        *([news_line] if news_line else []),
     ]
     if limit:
         lines.append(f"Validade: até {valid_until} (Suíça). Cancele a ordem se um candle {tf} "

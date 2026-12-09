@@ -29,46 +29,54 @@ def load() -> list[dict] | None:
     return out
 
 
-def news_line(events: list[dict] | None, asset: Asset, now: datetime) -> str:
-    if events is None:
-        return "⚠️ Notícia: calendário indisponível agora — confira antes de entrar"
-    now = pd.Timestamp(now)
-    lo, hi = now - timedelta(hours=1), now + timedelta(hours=4)
-    hits = [e for e in events
-            if e["impact"] == "High" and e["ccy"] in asset.news_ccy and lo <= e["time"] <= hi]
-    if not hits:
-        out = "Notícia: nenhuma de alto impacto nas próximas 4h"
-    else:
-        parts = [f"{e['title']} ({e['ccy']}) às {e['time'].tz_convert(TZ_LOCAL):%H:%M}" for e in hits[:3]]
-        out = ("⚠️ Notícia de ALTO impacto: " + "; ".join(parts)
-               + "\n   Sugestão: espere a notícia passar antes de entrar (volatilidade imprevisível).")
-    return out + during_trade(events, asset, now)
+SIMPLE = [("FOMC", "Decisão de juros"), ("Federal Funds", "Decisão de juros"), ("Interest Rate", "Decisão de juros"),
+          ("Official Bank Rate", "Decisão de juros"), ("Cash Rate", "Decisão de juros"),
+          ("Non-Farm", "Relatório de empregos (NFP)"), ("CPI", "Inflação (CPI)"), ("GDP", "PIB"),
+          ("Employment", "Dados de emprego"), ("Unemployment", "Dados de emprego"),
+          ("Speaks", "Discurso do banco central"), ("Retail Sales", "Vendas no varejo")]
+
+
+def simple_name(title: str) -> str:
+    for key, name in SIMPLE:
+        if key.lower() in title.lower():
+            return name
+    return title
+
+
+def _hits(events, asset, lo, hi) -> list[dict]:
+    """Notícias fortes das moedas do ativo no intervalo, uma por horário/moeda."""
+    seen, out = set(), []
+    for e in sorted(events, key=lambda e: e["time"]):
+        if e["impact"] != "High" or e["ccy"] not in asset.news_ccy or not (lo <= e["time"] <= hi):
+            continue
+        key = (e["ccy"], e["time"].floor("h"))
+        if key not in seen:
+            seen.add(key)
+            out.append(e)
+    return out
 
 
 DIAS = ["seg", "ter", "qua", "qui", "sex", "sáb", "dom"]
-DURING_HOURS = 72  # um trade de 4h costuma durar até ~3 dias (75% dos acertos do forex)
+DURING_HOURS = 72  # um trade de 4h costuma durar até ~3 dias
 
 
-def during_trade(events: list[dict], asset: Asset, now) -> str:
-    """Notícias de alto impacto DEPOIS das próximas 4h e até 3 dias: o trade provavelmente ainda
-    estará aberto. Só informativo — não bloqueia o sinal."""
+def news_line(events: list[dict] | None, asset: Asset, now: datetime) -> str:
+    """Só aparece no e-mail quando há algo a FAZER (pedido do usuário: nada de notícia à toa).
+    - notícia forte nas próximas 4h → esperar para entrar;
+    - notícia forte nos próximos 3 dias → fechar antes, se o trade ainda estiver aberto."""
+    if events is None:
+        return ""
     now = pd.Timestamp(now)
-    lo, hi = now + timedelta(hours=4), now + timedelta(hours=DURING_HOURS)
-    hits = [e for e in events
-            if e["impact"] == "High" and e["ccy"] in asset.news_ccy and lo < e["time"] <= hi]
-    seen, parts = set(), []
-    for e in sorted(hits, key=lambda e: e["time"]):
+    out = []
+    soon = _hits(events, asset, now - timedelta(hours=1), now + timedelta(hours=4))
+    if soon:
+        e = soon[0]
+        out.append(f"⚠️ NOTÍCIA FORTE daqui a pouco: {simple_name(e['title'])} ({e['ccy']}) às "
+                   f"{e['time'].tz_convert(TZ_LOCAL):%H:%M} — espere passar antes de entrar.")
+    later = _hits(events, asset, now + timedelta(hours=4, minutes=1), now + timedelta(hours=DURING_HOURS))
+    if later:
+        e = later[0]
         loc = e["time"].tz_convert(TZ_LOCAL)
-        key = (e["ccy"], loc.floor("h"))  # várias notícias no mesmo horário viram uma só linha
-        if key in seen:
-            continue
-        seen.add(key)
-        parts.append(f"{e['title']} ({e['ccy']}) {DIAS[loc.weekday()]} {loc:%H:%M}")
-    last = max((e["time"] for e in events), default=None)
-    gap = last is not None and last < hi
-    if not parts:
-        return ("\nDurante o trade (próx. 3 dias): nenhuma notícia de alto impacto"
-                + (" até o fim da semana — o calendário da próxima ainda não saiu." if gap else "."))
-    return ("\n⚠️ Durante o trade (próx. 3 dias): " + " · ".join(parts[:4])
-            + "\n   O trade pode ainda estar aberto nessa hora: considere fechar antes ou usar posição menor."
-            + ("\n   (O calendário da próxima semana ainda não saiu.)" if gap else ""))
+        out.append(f"⚠️ SAIR ANTES: {simple_name(e['title'])} ({e['ccy']}) {DIAS[loc.weekday()]} às "
+                   f"{loc:%H:%M} — se o trade ainda estiver aberto, feche antes disso.")
+    return "\n".join(out)

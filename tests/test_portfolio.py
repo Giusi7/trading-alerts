@@ -143,3 +143,14 @@ pf.record(s, cr("D/USD"), ma, pd.Timestamp("2026-12-05", tz="UTC"), None, 2.0,
           pd.Timestamp("2026-12-05T10:00:00+00:00"))
 assert pf.admit(s, cr("E/USD"), ma, "A", "2026-12")  # só 1 vaga extra
 print("vaga extra MUITO ALTA: ok")
+
+# aviso de notícias durante o trade (3 dias)
+import news  # noqa: E402
+T = lambda s: pd.Timestamp(s, tz="UTC")  # noqa: E731
+gbp = NS(name="GBP/USD", news_ccy=("GBP", "USD"))
+ev = [{"title": "FOMC Statement", "ccy": "USD", "impact": "High", "time": T("2026-12-09 19:00")},
+      {"title": "BOJ", "ccy": "JPY", "impact": "High", "time": T("2026-12-08 03:00")}]
+txt = news.news_line(ev, gbp, T("2026-12-07 10:05"))
+assert "Durante o trade" in txt and "FOMC" in txt and "BOJ" not in txt
+assert "nenhuma notícia" in news.news_line(ev, gbp, T("2026-12-09 20:00"))
+print("aviso de notícias durante o trade: ok")

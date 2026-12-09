@@ -27,14 +27,19 @@ VARIANTS = {
     "metade em +1R, resto em 2R (stop no zero)": dict(tp=2.0, part=1.0),
     "alvo menor: 1.5R": dict(tp=1.5),
     "alvo menor: 1R": dict(tp=1.0),
+    "sai se não chegar a +1R em 24h (6 candles)": dict(tp=2.0, stall=(6, 1.0)),
+    "sai se não chegar a +1R em 48h (12 candles)": dict(tp=2.0, stall=(12, 1.0)),
+    "sai se não chegar a +0.5R em 24h": dict(tp=2.0, stall=(6, 0.5)),
 }
 
 
 def sim(eng: Engine, t: int, bull: bool, entry: float, stop: float, cost: float,
-        tp: float, be: float | None = None, part: float | None = None) -> tuple[float, int] | None:
+        tp: float, be: float | None = None, part: float | None = None,
+        stall: tuple[int, float] | None = None) -> tuple[float, int] | None:
     risk = abs(entry - stop)
     sign = 1 if bull else -1
     s, size, realized, pending = stop, 1.0, 0.0, None
+    best = 0.0
     for j in range(t + 1, min(eng.n, t + 1 + MAX_HOLD)):
         if pending is not None:
             s, pending = pending, None
@@ -42,12 +47,15 @@ def sim(eng: Engine, t: int, bull: bool, entry: float, stop: float, cost: float,
         if (bull and lo <= s) or (not bull and hi >= s):
             return realized + size * (s - entry) * sign / risk - cost / risk, j
         fav = ((hi - entry) if bull else (entry - lo)) / risk
+        best = max(best, fav)
         if part is not None and size == 1.0 and fav >= part:
             realized, size, pending = 0.5 * part, 0.5, entry
         if fav >= tp:
             return realized + size * tp - cost / risk, j
         if be is not None and fav >= be:
             pending = entry
+        if stall is not None and j - t >= stall[0] and best < stall[1]:
+            return realized + size * (eng.c[j] - entry) * sign / risk - cost / risk, j  # empacou: sai no fechamento
     if t + MAX_HOLD < eng.n:
         j = t + MAX_HOLD
         return realized + size * (eng.c[j] - entry) * sign / risk - cost / risk, j

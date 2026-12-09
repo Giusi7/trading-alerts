@@ -156,3 +156,16 @@ assert news.news_line(ev, gbp, T("2026-12-09 21:00")) == ""  # nada a fazer = na
 assert "daqui a pouco" in news.news_line(ev, gbp, T("2026-12-09 17:00"))
 assert news.news_line(None, gbp, T("2026-12-09 17:00")) == ""
 print("aviso de notícias durante o trade: ok")
+
+# etiqueta Alex G (zona do diário): só informativa
+import alexg  # noqa: E402
+idx = pd.date_range("2026-06-01", periods=150, freq="D", tz="UTC")
+base = 1.30 + 0.01 * np.sin(np.arange(150) / 6)
+dly = pd.DataFrame({"open": base, "high": base + 0.002, "low": base - 0.002, "close": base}, index=idx)
+top = float(dly["close"].iloc[100:140].max())
+assert alexg.daily_zone(dly, idx[-1], top) is not None  # no topo de fechamento = zona
+assert alexg.daily_zone(dly, idx[-1], 1.50) is None  # longe de tudo = fora
+it = NS(entry=top, reasons=[], tags={})
+alexg.annotate(it, dly, idx[-1])
+assert it.tags["alexg_zona"] and "Alex G" in it.reasons[-1]
+print("etiqueta Alex G: ok")

@@ -30,6 +30,8 @@ Qualidade antes de quantidade. Saldo da conta demo: 2000 CHF (`BALANCE_CHF` em `
   (45 trades, 53% de acerto) contra +0,29R dos outros ALTA do forex. Risco sugerido 2% (teto) e
   1 vaga extra de trade aberto, além dos limites normais.
 - **64 criptos todos os dias** (dez/2026): as 39 extras não ficam mais só no fim de semana.
+- **Etiqueta Alex G (dez/2026):** "📍 Zona do diário (Alex G)" nos sinais da Varrida (forex e ações Europa).
+  Só informativa; liga/desliga em `ALEX_G_ZONA_DIARIO` (config.py). Teste: +0,39R na zona, ~0R fora.
 - **Aviso de notícias (dez/2026):** só aparece quando há algo a fazer — esperar para entrar (notícia forte
   em até 4h) ou "SAIR ANTES" (notícia forte nos próximos 3 dias, com o trade talvez ainda aberto). Antes: listava as dos próximos
   3 dias (o trade pode ainda estar aberto). Só informativo.

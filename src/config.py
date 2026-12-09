@@ -26,6 +26,9 @@ BEYOND_LIMIT_MIN_RR = 2.5  # depois dos 12: só ALTA com R:R mínimo de 1:2.5
 MONTH_STOP_R = -5.0  # perdeu 5R no mês (fechados, ≈ -10%)? pausa os alertas até o mês seguinte
 MAX_OPEN_TRADES = 4  # trades abertos ao mesmo tempo (soma dos riscos fica limitada)
 MAX_OPEN_CRYPTO = 3  # cripto se move em bloco
+# Estilo Alex G (pesquisa alexg_research, dez/2026). Liga/desliga em 1 linha:
+ALEX_G_ZONA_DIARIO = True  # etiqueta "📍 Zona do diário (Alex G)" no e-mail (só informativa)
+ALEX_G_SEMANAL = False  # (reservado) bloquear sinal com o semanal contra — desligado por enquanto
 EXTRA_CRYPTO_EVERY_DAY = True  # as 39 criptos "de fim de semana" também de seg a sex (dez/2026)
 
 MIN_RR = 2.0  # risco/retorno mínimo no TP1

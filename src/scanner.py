@@ -25,7 +25,8 @@ import data
 import news
 from alerts import format_idea
 import portfolio
-from config import BALANCE_CHF, EXTRA_CRYPTO_EVERY_DAY, NIGHT_BLOCK, RISK_PCT, TZ_LOCAL, WATCHLIST
+from config import ALEX_G_ZONA_DIARIO, BALANCE_CHF, EXTRA_CRYPTO_EVERY_DAY, NIGHT_BLOCK, RISK_PCT, TZ_LOCAL, WATCHLIST
+import alexg
 import models
 from models import FVG_VALID_BARS, donchian_idea, fvg_idea, sweep_idea, wide_sweep_idea
 from strategy import Engine, fmt
@@ -197,7 +198,8 @@ def main(argv: list[str] | None = None) -> int:
             if len(df) < 100:
                 print(f"{asset.name}: poucos dados ({len(df)})")
                 continue
-            eng = Engine(df, data.daily(asset, 400), asset.tz)
+            daily_df = data.daily(asset, 400)
+            eng = Engine(df, daily_df, asset.tz)
         except Exception as e:  # noqa: BLE001
             print(f"{asset.name}: erro nos dados — {e}")
             continue
@@ -241,6 +243,12 @@ def main(argv: list[str] | None = None) -> int:
                         # MUITO ALTA (muito_alta_research, dez/2026): usa o histórico desse subconjunto
                         conf = "MUITO ALTA"
                         hist = {**(hist or {}), **stats.get("VARRIDA_PDSESS", {}).get("forex", {})}
+                if (ALEX_G_ZONA_DIARIO and idea.model == "VARRIDA"
+                        and asset.market in ("forex", "eu_stock")):
+                    try:  # etiqueta informativa: nunca pode derrubar o sinal
+                        alexg.annotate(idea, daily_df, ends.iloc[t])
+                    except Exception:  # noqa: BLE001
+                        traceback.print_exc()
                 if (asset.market == "crypto" and conf == "MÉDIA"
                         and models.donchian_alta(eng, t, idea)):
                     # subconjunto aprovado como ALTA (crypto_alta_research): usa o histórico dele

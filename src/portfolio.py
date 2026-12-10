@@ -92,7 +92,19 @@ def conflict(state: dict, asset, direction: str, alta_only: bool = False,
 
 # ---------------------------------------------------------------- cota do mês
 def month_trades(state: dict, month: str, field: str = "opened") -> list[dict]:
-    return [t for t in state.get("_trades", []) if (t.get(field) or "").startswith(month)]
+    return [t for t in state.get("_trades", []) if (t.get(field) or "").startswith(month)
+            and t.get("outcome") != "CANCELADO"]
+
+
+def cancel_open(state: dict, asset_name: str, now) -> list[dict]:
+    """Ativo posto em pausa: o trade aberto dele sai do rastreador (libera a vaga, não conta no mês)."""
+    out = []
+    for t in state.get("_trades", []):
+        if t["status"] == "open" and t["asset"] == asset_name:
+            t["status"], t["outcome"], t["r"] = "closed", "CANCELADO", None
+            t["closed"] = pd.Timestamp(now).isoformat()
+            out.append(t)
+    return out
 
 
 def month_realized_r(state: dict, month: str) -> float:

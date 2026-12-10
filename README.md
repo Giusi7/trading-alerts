@@ -35,6 +35,8 @@ Qualidade antes de quantidade. Saldo da conta demo: 2000 CHF (`BALANCE_CHF` em `
 - **Aviso de notícias (dez/2026):** só aparece quando há algo a fazer — esperar para entrar (notícia forte
   em até 4h) ou "SAIR ANTES" (notícia forte nos próximos 3 dias, com o trade talvez ainda aberto). Antes: listava as dos próximos
   3 dias (o trade pode ainda estar aberto). Só informativo.
+- **Pausas (`PAUSED_UNTIL` em config.py):** Novartis em pausa até 10/05/2027 (no TradingView do usuário a NOVN vem
+  com atraso). Na pausa: sem sinais; trade aberto do ativo é cancelado no rastreador e não conta no mês.
 - **Até 12 sinais por mês.** MÉDIA só até o 8º; depois do 12º só ALTA com R:R ≥ 1:2.5.
 - **Sem apostas repetidas:** 1 trade por ativo, 1 por moeda/direção no forex (EUR/USD e AUD/USD
   comprados = mesma aposta contra o dólar), no máximo 4 abertos (3 criptos).

@@ -25,7 +25,7 @@ import data
 import news
 from alerts import format_idea
 import portfolio
-from config import ALEX_G_ZONA_DIARIO, BALANCE_CHF, EXTRA_CRYPTO_EVERY_DAY, NIGHT_BLOCK, RISK_PCT, TZ_LOCAL, WATCHLIST
+from config import ALEX_G_ZONA_DIARIO, BALANCE_CHF, PAUSED_UNTIL, EXTRA_CRYPTO_EVERY_DAY, NIGHT_BLOCK, RISK_PCT, TZ_LOCAL, WATCHLIST
 import alexg
 import models
 from models import FVG_VALID_BARS, donchian_idea, fvg_idea, sweep_idea, wide_sweep_idea
@@ -43,6 +43,11 @@ def in_night_block(local: datetime) -> bool:
     start, end = (int(x[:2]) * 60 + int(x[3:]) for x in NIGHT_BLOCK)
     m = local.hour * 60 + local.minute
     return start <= m < end
+
+
+def is_paused(asset, local: datetime) -> bool:
+    until = PAUSED_UNTIL.get(asset.name)
+    return bool(until) and local.date() < datetime.fromisoformat(until).date()
 
 
 def market_open_today(asset, local: datetime) -> bool:
@@ -187,6 +192,11 @@ def main(argv: list[str] | None = None) -> int:
     latest_close: dict[str, float] = {}
     for asset in WATCHLIST:
         if not market_open_today(asset, local):
+            continue
+        if is_paused(asset, local):
+            for t in portfolio.cancel_open(state, asset.name, now):
+                print(f"{asset.name}: em pausa até {PAUSED_UNTIL[asset.name]} — trade {t['dir']} cancelado "
+                      "no rastreador (não conta no mês)")
             continue
         last = state.get(asset.name)
         if last and not morning and not a.demo_bars:

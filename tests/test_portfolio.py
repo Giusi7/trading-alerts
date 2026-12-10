@@ -169,3 +169,18 @@ it = NS(entry=top, reasons=[], tags={})
 alexg.annotate(it, dly, idx[-1])
 assert it.tags["alexg_zona"] and "Alex G" in it.reasons[-1]
 print("etiqueta Alex G: ok")
+
+# pausa de ativo: trade aberto é cancelado, libera a vaga e não conta no mês
+eu = NS(name="Novartis", market="eu_stock", currency="CHF")
+s = {}
+pf.record(s, eu, idea("BUY", rr=2.8), pd.Timestamp("2026-12-10 16:00", tz="UTC"), None, 2.0,
+          pd.Timestamp("2026-12-10T19:05:00+00:00"))
+assert len(pf.month_trades(s, "2026-12")) == 1
+assert len(pf.cancel_open(s, "Novartis", pd.Timestamp("2026-12-10T20:00:00+00:00"))) == 1
+assert pf.open_trades(s) == [] and pf.month_trades(s, "2026-12") == []
+import scanner  # noqa: E402
+from datetime import datetime as _dt  # noqa: E402
+nov = NS(name="Novartis")
+assert scanner.is_paused(nov, _dt(2026, 12, 11, 9)) and not scanner.is_paused(nov, _dt(2027, 5, 10, 9))
+assert not scanner.is_paused(NS(name="Nestlé"), _dt(2026, 12, 11, 9))
+print("pausa de ativo: ok")

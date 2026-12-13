@@ -9,7 +9,7 @@ on:
         description: "research (variações) ou model_stats (histórico dos 2 modelos)"
         default: model_stats
         type: choice
-        options: [model_stats, muito_alta_research, crypto_alta_research, research, check_tickers, confirm_research, zeiierman_research, signal_research, crypto_research, weekend_estimate, weekday_estimate, watch]
+        options: [model_stats, eu_stocks_research, muito_alta_research, crypto_alta_research, research, check_tickers, confirm_research, zeiierman_research, signal_research, crypto_research, weekend_estimate, weekday_estimate, watch]
 
 permissions:
   contents: write

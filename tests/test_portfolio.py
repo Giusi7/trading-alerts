@@ -182,5 +182,6 @@ import scanner  # noqa: E402
 from datetime import datetime as _dt  # noqa: E402
 nov = NS(name="Novartis")
 assert scanner.is_paused(nov, _dt(2026, 12, 11, 9)) and not scanner.is_paused(nov, _dt(2027, 5, 10, 9))
-assert not scanner.is_paused(NS(name="Nestlé"), _dt(2026, 12, 11, 9))
+assert scanner.is_paused(NS(name="Nestlé"), _dt(2026, 12, 14, 9)) and scanner.is_paused(NS(name="UBS"), _dt(2026, 12, 14, 9))
+assert not scanner.is_paused(NS(name="ASML"), _dt(2026, 12, 11, 9))
 print("pausa de ativo: ok")

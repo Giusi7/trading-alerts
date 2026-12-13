@@ -229,6 +229,7 @@ WATCHLIST: list[Asset] = [
     _eu("SIE.DE", "Siemens", "EUR", "XETR:SIE"),
     _eu("MC.PA", "LVMH", "EUR", "EURONEXT:MC"),
     _eu("BNP.PA", "BNP Paribas", "EUR", "EURONEXT:BNP"),  # dez/2026: substitui Nestlé/UBS (eu_stocks_research)
+    _eu("TTE.PA", "TotalEnergies", "EUR", "EURONEXT:TTE"),  # dez/2026: substitui Nestlé/UBS (eu_stocks_research)
     _eu("NESN.SW", "Nestlé", "CHF", "SIX:NESN"),
     _eu("NOVN.SW", "Novartis", "CHF", "SIX:NOVN"),
     _eu("UBSG.SW", "UBS", "CHF", "SIX:UBSG"),

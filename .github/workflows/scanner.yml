@@ -9,6 +9,9 @@ name: Scanner
 on:
   schedule:
     - cron: "17,47 4-23 * * *"  # UTC: cobre 06:17–00:47 na Suíça (inverno e verão)
+    # Extra para as ações Europa: o candle 4h fecha 13:00/17:00 (Suíça) e assenta em 20 min;
+    # rodando às 13:25/17:25 o sinal não espera até a rodada das :05 seguinte (inverno e verão).
+    - cron: "25 11,12,15,16 * * 1-5"
   workflow_dispatch:
     inputs:
       dry_run:

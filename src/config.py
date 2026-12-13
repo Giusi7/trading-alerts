@@ -33,6 +33,8 @@ EXTRA_CRYPTO_EVERY_DAY = True
 # Ativos em pausa até a data (Suíça): sem sinais novos; trade aberto deles é cancelado no rastreador.
 PAUSED_UNTIL = {
     "Novartis": "2027-05-10",  # pedido do usuário (dez/2026): no TradingView dele a NOVN vem com atraso
+    "Nestlé": "2027-05-10",  # idem (SIX com atraso no plano grátis) — pedido do usuário 13/12/2026
+    "UBS": "2027-05-10",  # idem
 }  # as 39 criptos "de fim de semana" também de seg a sex (dez/2026)
 
 MIN_RR = 2.0  # risco/retorno mínimo no TP1

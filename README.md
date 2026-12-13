@@ -12,7 +12,8 @@ rompimento com fechamento de candle 4h, FVG).
 2. ✅ Pesquisa: 12 variações testadas (treino 1º ano / prova 2º ano, custos reais).
    Aprovados: **Varrida de liquidez** (forex e ações Europa) e **Donchian 20 dias** (cripto) — ver `src/model_stats.json`
 3. ✅ Scanner automático de hora em hora (`src/scanner.py`, workflow "Scanner"),
-   bloqueio 00:30–06:00 Suíça, memória no branch `estado`
+   bloqueio 00:30–06:00 Suíça, memória no branch `estado`. Gatilho principal: cron-job.org às :05;
+   extra às 13:25 e 17:25 (seg–sex) para as ações Europa não chegarem 1h atrasadas.
 4. ✅ Briefing de notícias ~08:11 dias úteis (tarefa agendada do Claude)
 5. ⏳ Uso em paper trading e ajustes
 
@@ -35,8 +36,8 @@ Qualidade antes de quantidade. Saldo da conta demo: 2000 CHF (`BALANCE_CHF` em `
 - **Aviso de notícias (dez/2026):** só aparece quando há algo a fazer — esperar para entrar (notícia forte
   em até 4h) ou "SAIR ANTES" (notícia forte nos próximos 3 dias, com o trade talvez ainda aberto). Antes: listava as dos próximos
   3 dias (o trade pode ainda estar aberto). Só informativo.
-- **Pausas (`PAUSED_UNTIL` em config.py):** Novartis em pausa até 10/05/2027 (no TradingView do usuário a NOVN vem
-  com atraso). Na pausa: sem sinais; trade aberto do ativo é cancelado no rastreador e não conta no mês.
+- **Pausas (`PAUSED_UNTIL` em config.py):** Novartis, Nestlé e UBS (bolsa suíça SIX) em pausa até 10/05/2027 (no
+  TradingView do usuário a SIX vem com atraso). Na pausa: sem sinais; trade aberto do ativo é cancelado no rastreador e não conta no mês.
 - **Até 12 sinais por mês.** MÉDIA só até o 8º; depois do 12º só ALTA com R:R ≥ 1:2.5.
 - **Sem apostas repetidas:** 1 trade por ativo, 1 por moeda/direção no forex (EUR/USD e AUD/USD
   comprados = mesma aposta contra o dólar), no máximo 4 abertos (3 criptos).

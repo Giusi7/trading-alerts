@@ -37,7 +37,10 @@ Qualidade antes de quantidade. Saldo da conta demo: 2000 CHF (`BALANCE_CHF` em `
   em até 4h) ou "SAIR ANTES" (notícia forte nos próximos 3 dias, com o trade talvez ainda aberto). Antes: listava as dos próximos
   3 dias (o trade pode ainda estar aberto). Só informativo.
 - **Pausas (`PAUSED_UNTIL` em config.py):** Novartis, Nestlé e UBS (bolsa suíça SIX) em pausa até 10/05/2027 (no
-  TradingView do usuário a SIX vem com atraso). Na pausa: sem sinais; trade aberto do ativo é cancelado no rastreador e não conta no mês.
+  TradingView do usuário a SIX vem com atraso).
+- **BNP Paribas (dez/2026):** entrou no lugar de Nestlé/UBS (Euronext, sem atraso para o usuário). Varrida em 2 anos:
+  8 trades, +0.89R (1º ano +1.27R, 2º ano +0.50R) — pesquisa `eu_stocks_research.py` (branch claude/pesquisa-acoes-eu).
+  ING (Amsterdã) tem atraso; a ADR de Nova York foi reprovada no teste. Na pausa: sem sinais; trade aberto do ativo é cancelado no rastreador e não conta no mês.
 - **Até 12 sinais por mês.** MÉDIA só até o 8º; depois do 12º só ALTA com R:R ≥ 1:2.5.
 - **Sem apostas repetidas:** 1 trade por ativo, 1 por moeda/direção no forex (EUR/USD e AUD/USD
   comprados = mesma aposta contra o dólar), no máximo 4 abertos (3 criptos).

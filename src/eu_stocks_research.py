@@ -87,7 +87,7 @@ def main() -> int:
             continue
         s = summ(per[n])
         ok = s["n"] >= 8 and s["avg"] > 0 and min(s["a1"], s["a2"]) >= -0.10
-        cand.append((n, s, ok))
+        cand.append((n, s, bool(ok)))
     cand.sort(key=lambda x: (-x[2], -min(x[1]["a1"], x[1]["a2"])))
     md += ["", "## Candidatas", "", *head, *[line(n, s, "✅" if ok else "❌") for n, s, ok in cand]]
     top = [n for n, s, ok in cand if ok][:2]

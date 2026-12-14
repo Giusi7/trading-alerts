@@ -45,4 +45,6 @@ def check(state: dict, now: datetime) -> tuple[str, str] | None:
                 "Aviso único (só dessa vez), como você pediu. Nenhuma automação garante lucro.")
         state["_oneoff_done"] = w["id"]
         return subj, body
+    if rows:
+        print(f"Aviso NEAR (temporário): sem toque; último preço Bitstamp {rows[-1]['close']}")
     return None

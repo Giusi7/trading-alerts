@@ -242,10 +242,11 @@ def main(argv: list[str] | None = None) -> int:
                     continue  # Donchian foi pesquisado e aprovado só para cripto
                 hist = stats.get(idea.model, {}).get(asset.market)
                 conf = confidence(hist)
-                if portfolio.tier(idea.model, conf) is None:
-                    # só entra modelo aprovado no backtest (ALTA/MÉDIA); FVG, Varrida ampla e
-                    # qualquer combinação sem vantagem comprovada não alertam
-                    print(f"{asset.name}: {idea.model} ignorado (confiança {conf} em {asset.market})")
+                if portfolio.tier(idea.model, conf, idea.direction) is None:
+                    # só entra modelo aprovado no backtest (ALTA/MÉDIA); FVG, Varrida ampla,
+                    # Donchian de COMPRA e qualquer combinação sem vantagem comprovada não alertam
+                    print(f"{asset.name}: {idea.model} {idea.direction} ignorado "
+                          f"(confiança {conf} em {asset.market})")
                     continue
                 if idea.model == "VARRIDA" and asset.market == "forex":
                     models.annotate_pd_sess(idea, eng, t)  # etiqueta PD+SESS
@@ -298,11 +299,11 @@ def main(argv: list[str] | None = None) -> int:
         if x[0].name not in best or x[2] > best[x[0].name][2]:
             best[x[0].name] = x
     ranked = sorted(best.values(), key=lambda x: (
-        portfolio.tier(x[1].model, x[1].confidence) != "A", -((x[3] or {}).get("avg", 0))))
+        portfolio.tier(x[1].model, x[1].confidence, x[1].direction) != "A", -((x[3] or {}).get("avg", 0))))
     accepted, rejected, status_of = [], [], {}
     for x in ranked:
         asset, idea, bar_end, hist, _ = x
-        why = portfolio.admit(state, asset, idea, portfolio.tier(idea.model, idea.confidence), month)
+        why = portfolio.admit(state, asset, idea, portfolio.tier(idea.model, idea.confidence, idea.direction), month)
         if why:
             print(f"{asset.name}: sinal {idea.model} ({idea.confidence}) NÃO enviado — {why}")
             rejected.append(x)

@@ -49,6 +49,9 @@ Qualidade antes de quantidade. Saldo da conta demo: 2000 CHF (`BALANCE_CHF` em `
 - **Pausa do mês** se os trades fechados somarem -5R (≈ -10% da conta).
 - **Resultado real:** cada sinal é acompanhado até o stop/TP1 (regras do backtest, saída no TP1,
   custos descontados) e o 1º dia do mês seguinte chega um relatório em R e em CHF.
+- **Donchian em cripto: só VENDA.** Em 2 anos (2369 trades, `results/research_freqtrade.md` na branch
+  `claude/pesquisa-freqtrade`) a compra deu -0.07R e a venda +0.18R; a vantagem veio de um mercado que
+  só caiu, então é um regime só. A compra do Donchian não alerta mais.
 - **Aviso de fechamento:** quando um trade acompanhado bate no stop, no alvo ou no prazo, chega um
   e-mail curto com o resultado em R e em CHF.
 - **Etiqueta PD+SESS (histórico; desde dez/2026 vira MUITO ALTA, ver acima):** nos sinais da Varrida em forex, o alerta diz se há a confluência

@@ -40,9 +40,15 @@ def month_key(ts) -> str:
     return f"{ts:%Y-%m}"
 
 
-def tier(model: str, conf: str | None) -> str | None:
-    """'A' (ALTA), 'B' (MÉDIA) ou None (não alerta)."""
+def tier(model: str, conf: str | None, direction: str | None = None) -> str | None:
+    """'A' (ALTA), 'B' (MÉDIA) ou None (não alerta).
+
+    Donchian de COMPRA não alerta: em 2 anos (research_freqtrade, 2369 trades) a compra deu
+    -0.07R (1º ano -0.12R, 2º ano -0.02R) e a vantagem do modelo vem toda da VENDA (+0.18R).
+    Regra do projeto: só alerta o que tem média positiva no total e nos dois anos."""
     if model not in APPROVED_MODELS:
+        return None
+    if model == "DONCHIAN" and direction == "BUY":
         return None
     return {"MUITO ALTA": "A", "ALTA": "A", "MÉDIA": "B"}.get(conf or "")
 

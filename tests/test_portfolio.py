@@ -24,6 +24,10 @@ def add(state, asset, d, model="VARRIDA", opened=M + "-05T10:00:00+00:00"):
 assert pf.tier("VARRIDA", "ALTA") == "A" and pf.tier("DONCHIAN", "MÉDIA") == "B"
 assert pf.tier("FVG", "ALTA") is None and pf.tier("VARRIDA_AMPLA", "MÉDIA") is None
 assert pf.tier("VARRIDA", "BAIXA") is None
+# Donchian: só VENDA (a compra teve média negativa nos 2 anos); a Varrida não é afetada
+assert pf.tier("DONCHIAN", "MÉDIA", "SELL") == "B" and pf.tier("DONCHIAN", "ALTA", "SELL") == "A"
+assert pf.tier("DONCHIAN", "MÉDIA", "BUY") is None and pf.tier("DONCHIAN", "ALTA", "BUY") is None
+assert pf.tier("VARRIDA", "ALTA", "BUY") == "A" and pf.tier("VARRIDA", "ALTA", "SELL") == "A"
 
 # exposição: EUR/USD compra + AUD/USD compra = ambos vendidos em USD -> bloqueia
 s = {}

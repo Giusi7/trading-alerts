@@ -79,6 +79,29 @@ def check_sessao() -> None:
     assert sum(flags) == 3, flags
 
 
+def fake_donchian(direction: str):
+    """Rompimento de 20 dias simulado no BTC (preço ~30000), só no candle mais recente."""
+    def fn(eng, t):
+        if t != eng.n - 1 or not (20000 < eng.c[t] < 40000):
+            return None
+        c, sign = float(eng.c[t]), (-1 if direction == "SELL" else 1)
+        return models.Idea("DONCHIAN", direction, "MERCADO", t, c, c - sign * 600, c + sign * 1200,
+                           c + sign * 1800, ["Rompimento simulado do teste"])
+    return fn
+
+
+def check_donchian_lado(direction: str) -> list[str]:
+    """Roda o scanner (estado limpo, sem sinal ALTA) com um Donchian simulado e devolve os assuntos."""
+    sent: list[tuple[str, str]] = []
+    path = os.path.join(tempfile.mkdtemp(), "state.json")
+    json.dump({"_fx": {"USD": 1.0, "EUR": 1.10, "GBP": 1.30, "CHF": 1.19}}, open(path, "w"))
+    scanner.sweep_idea = lambda eng, t: None
+    scanner.donchian_idea = fake_donchian(direction)
+    mailer.send_email = lambda subject, body: sent.append((subject, body))
+    assert scanner.main(["--state", path, "--force"]) == 0
+    return [s for s, _ in sent]
+
+
 def main() -> None:
     check_sessao()
     sent: list[tuple[str, str]] = []
@@ -109,6 +132,16 @@ def main() -> None:
     news.load = lambda: []
     mailer.send_email = lambda subject, body: sent.append((subject, body))
 
+    # --- Donchian: a VENDA alerta (controle) e a COMPRA não (média negativa nos 2 anos)
+    venda = check_donchian_lado("SELL")
+    assert any("VENDA BTC/USD" in s for s in venda), venda  # controle: o teste enxerga um e-mail
+    compra = check_donchian_lado("BUY")
+    assert not any("BTC/USD" in s for s in compra), compra  # a compra de Donchian não sai
+
+    scanner.donchian_idea = lambda eng, t: None
+    scanner.sweep_idea = fake_sweep
+    mailer.send_email = lambda subject, body: sent.append((subject, body))  # o helper trocou
+    sent.clear()
     rc = scanner.main(["--state", state_path, "--force"])
     assert rc == 0
 

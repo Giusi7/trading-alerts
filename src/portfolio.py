@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import pandas as pd
 
-from config import (BEYOND_LIMIT_MIN_RR, MAX_OPEN_CRYPTO, MAX_OPEN_TRADES, MEDIA_UNTIL, RISK_PCT,
+from config import (BEYOND_LIMIT_MIN_RR, MAX_OPEN_CRYPTO, MAX_OPEN_TRADES, MEDIA_UNTIL, RISK_PCT, SEND_MEDIA,
                     MONTH_STOP_R, MONTHLY_LIMIT, TZ_LOCAL)
 from research import cost_price
 from strategy import fmt
@@ -119,6 +119,8 @@ def month_realized_r(state: dict, month: str) -> float:
 
 def admit(state: dict, asset, idea, tr: str, month: str) -> str | None:
     """None = pode enviar; texto = motivo de não enviar."""
+    if tr == "B" and not SEND_MEDIA:
+        return "MÉDIA desligado (SEND_MEDIA=False): só ALTA e MUITO ALTA são enviados"
     realized = month_realized_r(state, month)
     if realized <= MONTH_STOP_R:
         return f"pausa do mês: já fechou {realized:+.1f}R (limite {MONTH_STOP_R:+.0f}R)"

@@ -7,6 +7,7 @@ import pandas as pd
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 import portfolio as pf  # noqa: E402
+pf.SEND_MEDIA = True  # os testes antigos cobrem as regras dos MÉDIA; o desligado é testado no fim
 
 M = "2026-11"
 fx = lambda n: NS(name=n, market="forex", currency="USD")  # noqa: E731
@@ -189,3 +190,11 @@ assert scanner.is_paused(nov, _dt(2026, 12, 11, 9)) and not scanner.is_paused(no
 assert scanner.is_paused(NS(name="Nestlé"), _dt(2026, 12, 14, 9)) and scanner.is_paused(NS(name="UBS"), _dt(2026, 12, 14, 9))
 assert not scanner.is_paused(NS(name="ASML"), _dt(2026, 12, 11, 9))
 print("pausa de ativo: ok")
+
+# SEND_MEDIA=False (pedido do usuário, 14/12/2026): nenhum MÉDIA é enviado, ALTA continua
+pf.SEND_MEDIA = False
+s0 = {}
+assert "MÉDIA desligado" in pf.admit(s0, fx("EUR/USD"), idea(), "B", M)
+assert pf.admit(s0, fx("EUR/USD"), idea(), "A", M) is None
+pf.SEND_MEDIA = True
+print("MÉDIA desligado: ok")

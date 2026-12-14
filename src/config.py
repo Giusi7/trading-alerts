@@ -21,6 +21,7 @@ RISK_PCT = {
 
 # ---------------------------------------------------------------- gestão dos sinais
 MONTHLY_LIMIT = 12  # máximo de sinais por mês (qualidade > quantidade)
+SEND_MEDIA = False  # dez/2026, pedido do usuário: só ALTA e MUITO ALTA por e-mail (True religa os MÉDIA)
 MEDIA_UNTIL = 8  # sinais MÉDIA só até o 8º do mês: sobram 4 vagas para os ALTA
 BEYOND_LIMIT_MIN_RR = 2.5  # depois dos 12: só ALTA com R:R mínimo de 1:2.5
 MONTH_STOP_R = -5.0  # perdeu 5R no mês (fechados, ≈ -10%)? pausa os alertas até o mês seguinte

@@ -350,20 +350,6 @@ def main(argv: list[str] | None = None) -> int:
             send_email(subject, body)
             state["_report_sent"] = prev
 
-    # ---- TEMPORÁRIO (14/12/2026): aviso único do TP/stop do usuário no NEAR — ver src/oneoff.py
-    try:
-        import oneoff
-        msg = oneoff.check(state, datetime.now(timezone.utc))
-        if msg:
-            print("\n" + "=" * 60 + f"\n{msg[0]}\n{msg[1]}")
-            if not a.dry_run:
-                from mailer import send_email
-                send_email(*msg)
-            else:
-                state.pop("_oneoff_done", None)
-    except Exception:  # noqa: BLE001
-        traceback.print_exc()
-
     if morning:
         subject, body = morning_summary(local, analyzed, found, expired, _status_text(state, month))
         print("\n" + "=" * 60 + f"\n{subject}\n{body}")

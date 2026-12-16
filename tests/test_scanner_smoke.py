@@ -170,6 +170,23 @@ def main() -> None:
     sent.clear()
     assert scanner.main(["--state", state_path, "--force"]) == 0
     assert not sent, [s for s, _ in sent]
+    # pausa do mês: um trade fecha, a soma do mês chega a -5R -> 1 e-mail "PAUSA DO MÊS" e nenhum sinal novo
+    month = f"{NOW.tz_convert('Europe/Zurich'):%Y-%m}"
+    losses = [{"asset": f"L{i}", "market": "forex", "model": "VARRIDA", "dir": "BUY", "entry": 1.0,
+               "stop": 0.99, "tp1": 1.02, "rr1": 2.0, "risk_pct": 2.0, "since": long_ago,
+               "opened": f"{month}-01T10:00:00+00:00", "status": "closed", "r": -1.0,
+               "closed": f"{month}-01T12:00:00+00:00", "outcome": "STOP"} for i in range(7)]
+    st = {"_fx": state["_fx"], "_trades": [dict(state["_trades"][0])] + losses}
+    pause_path = os.path.join(tempfile.mkdtemp(), "state.json")
+    json.dump(st, open(pause_path, "w"))
+    sent.clear()
+    assert scanner.main(["--state", pause_path, "--force"]) == 0
+    subjects = [s for s, _ in sent]
+    assert sum("PAUSA DO MÊS" in s for s in subjects) == 1, subjects
+    assert not any("VENDA GBP/USD" in s for s in subjects), subjects  # pausado: sem sinal novo
+    sent.clear()
+    assert scanner.main(["--state", pause_path, "--force"]) == 0
+    assert not any("PAUSA" in s for s, _ in sent)  # avisa uma vez só
     print("scanner (fumaça): todos os testes passaram")
 
 

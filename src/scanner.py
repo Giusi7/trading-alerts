@@ -25,7 +25,7 @@ import data
 import news
 from alerts import format_idea
 import portfolio
-from config import ALEX_G_ZONA_DIARIO, BALANCE_CHF, PAUSED_UNTIL, EXTRA_CRYPTO_EVERY_DAY, NIGHT_BLOCK, RISK_PCT, TZ_LOCAL, WATCHLIST
+from config import ALEX_G_ZONA_DIARIO, BALANCE_CHF, MONTH_STOP_R, PAUSED_UNTIL, EXTRA_CRYPTO_EVERY_DAY, NIGHT_BLOCK, RISK_PCT, TZ_LOCAL, WATCHLIST
 import alexg
 import models
 from models import FVG_VALID_BARS, donchian_idea, fvg_idea, sweep_idea, wide_sweep_idea
@@ -291,6 +291,21 @@ def main(argv: list[str] | None = None) -> int:
         if not a.dry_run:
             from mailer import send_email
             send_email(subject, body)
+
+    # ---- aviso único quando a pausa do mês começa (pedido do usuário, 16/12/2026)
+    realized = portfolio.month_realized_r(state, month)
+    if closed_now and realized <= MONTH_STOP_R and state.get("_pause_sent") != month:
+        subject = f"⏸ PAUSA DO MÊS — alertas parados até o fim de {local:%m/%Y}"
+        body = (f"Os trades fechados deste mês somam {realized:+.1f}R (limite {MONTH_STOP_R:+.0f}R).\n"
+                "Pela regra de segurança, o sistema NÃO manda sinais novos até o dia 1º do mês que vem.\n"
+                "Trades que já estão abertos continuam sendo acompanhados (e o aviso de fechamento chega).\n\n"
+                "É um freio para meses ruins: descansar, revisar e voltar no mês seguinte.\n"
+                "Ferramenta de apoio — não é garantia de resultado.")
+        print("\n" + "=" * 60 + f"\n{subject}\n{body}")
+        if not a.dry_run:
+            from mailer import send_email
+            send_email(subject, body)
+            state["_pause_sent"] = month
 
     # ---- gestão: 1 sinal por ativo (o do candle mais recente), melhores primeiro, e as regras
     # de cota/exposição do portfolio.py. Só o que passar vira e-mail (e fica registrado).

@@ -50,7 +50,7 @@ Qualidade antes de quantidade. Saldo da conta demo: 2000 CHF (`BALANCE_CHF` em `
 - **Até 12 sinais por mês.** MÉDIA só até o 8º; depois do 12º só ALTA com R:R ≥ 1:2.5.
 - **Sem apostas repetidas:** 1 trade por ativo, 1 por moeda/direção no forex (EUR/USD e AUD/USD
   comprados = mesma aposta contra o dólar), no máximo 4 abertos (3 criptos).
-- **Pausa do mês** se os trades fechados somarem -5R (≈ -10% da conta).
+- **Pausa do mês** se os trades fechados somarem -5R (≈ -10% da conta). Quando a pausa começa, chega um e-mail "⏸ PAUSA DO MÊS" (uma vez).
 - **Resultado real:** cada sinal é acompanhado até o stop/TP1 (regras do backtest, saída no TP1,
   custos descontados) e o 1º dia do mês seguinte chega um relatório em R e em CHF.
 - **Donchian em cripto: só VENDA.** Em 2 anos (2369 trades, `results/research_freqtrade.md` na branch

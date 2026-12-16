@@ -24,6 +24,8 @@ Qualidade antes de quantidade. Saldo da conta demo: 2000 CHF (`BALANCE_CHF` em `
 - **Cripto ALTA (dez/2026):** Donchian de VENDA com preço não esticado (≤ 2,5 ATR da EMA20) = ALTA,
   risco 2% (`src/crypto_alta_research.py`: +0,44R treino / +0,31R prova, 797 trades). Compras
   Donchian continuam MÉDIA. Sinais de cripto não ocupam as 12 vagas do mês do forex/ações.
+- **Todas as ALTA e MUITO ALTA (16/12/2026, pedido do usuário):** `ALL_ALTA = True` em config.py — sem cota de 12
+  por mês e sem limite de trades abertos/trava de moeda para ALTA. Continua: 1 trade por ativo e a pausa do mês em -5R.
 - **Só ALTA e MUITO ALTA (14/12/2026, pedido do usuário):** `SEND_MEDIA = False` em config.py — nenhum sinal
   MÉDIA é enviado (nem registrado). Para religar: `SEND_MEDIA = True`.
 - **Prioridade ALTA (dez/2026, pedido do usuário):** MÉDIA só é enviado quando não há nenhum trade

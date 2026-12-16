@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import pandas as pd
 
-from config import (BEYOND_LIMIT_MIN_RR, MAX_OPEN_CRYPTO, MAX_OPEN_TRADES, MEDIA_UNTIL, RISK_PCT, SEND_MEDIA,
+from config import (ALL_ALTA, BEYOND_LIMIT_MIN_RR, MAX_OPEN_CRYPTO, MAX_OPEN_TRADES, MEDIA_UNTIL, RISK_PCT, SEND_MEDIA,
                     MONTH_STOP_R, MONTHLY_LIMIT, TZ_LOCAL)
 from research import cost_price
 from strategy import fmt
@@ -80,6 +80,8 @@ def conflict(state: dict, asset, direction: str, alta_only: bool = False,
         opened = [t for t in opened if is_alta(t)]
     if any(t["asset"] == asset.name for t in opened):
         return "já há trade aberto neste ativo"
+    if alta_only and ALL_ALTA:
+        return None  # todas as ALTA/MUITO ALTA passam: sem limite de abertos nem trava de moeda
     if len(opened) >= MAX_OPEN_TRADES + extra:
         return f"já há {len(opened)} trades abertos (limite {MAX_OPEN_TRADES + extra})"
     if asset.market == "forex":
@@ -133,7 +135,7 @@ def admit(state: dict, asset, idea, tr: str, month: str) -> str | None:
         return "prioridade ALTA: MÉDIA só é enviado quando não há nenhum trade ALTA aberto"
     if tr == "B" and n >= MEDIA_UNTIL:
         return f"cota: sinais MÉDIA só até o {MEDIA_UNTIL}º do mês (já enviei {n})"
-    if tr == "A" and n >= MONTHLY_LIMIT and idea.rr1 < BEYOND_LIMIT_MIN_RR:
+    if tr == "A" and not ALL_ALTA and n >= MONTHLY_LIMIT and idea.rr1 < BEYOND_LIMIT_MIN_RR:
         return (f"cota: já enviei {n} sinais no mês; depois de {MONTHLY_LIMIT} só ALTA com "
                 f"R:R ≥ 1:{BEYOND_LIMIT_MIN_RR:g} (este tem 1:{idea.rr1:.1f})")
     # MUITO ALTA ganha 1 vaga extra (pedido do usuário): passa mesmo com as vagas normais cheias.
@@ -148,7 +150,8 @@ def status_line(state: dict, month: str) -> str:
     w = sum(t["r"] > 0 for t in closed)
     res = f"{month_realized_r(state, month):+.1f}R ({w} ganhos, {len(closed) - w} perdas)" if closed \
         else "ainda sem trades fechados"
-    return f"📊 Sinal {n} de {MONTHLY_LIMIT} do mês · resultado do mês: {res}"
+    total = "" if ALL_ALTA else f" de {MONTHLY_LIMIT}"
+    return f"📊 Sinal {n}{total} do mês · resultado do mês: {res}"
 
 
 # ---------------------------------------------------------------- acompanhamento

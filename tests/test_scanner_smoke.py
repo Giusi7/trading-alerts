@@ -154,7 +154,7 @@ def main() -> None:
     assert any("BTC/USD" in s for s in subjects), subjects  # legado fechou sem quebrar
     assert any(s.startswith("🔴 VENDA GBP/USD") for s in subjects), subjects  # sinal novo
     import re
-    assert "Onde operar" in joined and re.search(r"Sinal \d+ de 12", joined), joined[:500]
+    assert "Onde operar" in joined and re.search(r"Sinal \d+ do mês", joined), joined[:500]
     assert "CHF" in joined
     assert "Confluência PD+SESS" in joined, joined[-800:]  # etiqueta informativa (forex)
 

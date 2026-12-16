@@ -20,6 +20,9 @@ RISK_PCT = {
 }
 
 # ---------------------------------------------------------------- gestão dos sinais
+# 16/12/2026, pedido do usuário: "manda todas as ALTA e MUITO ALTA" — sem cota do mês e sem limite de
+# trades abertos para ALTA/MUITO ALTA (continua: 1 trade por ativo e a pausa do mês em -5R). False = regras antigas.
+ALL_ALTA = True
 MONTHLY_LIMIT = 12  # máximo de sinais por mês (qualidade > quantidade)
 SEND_MEDIA = False  # dez/2026, pedido do usuário: só ALTA e MUITO ALTA por e-mail (True religa os MÉDIA)
 MEDIA_UNTIL = 8  # sinais MÉDIA só até o 8º do mês: sobram 4 vagas para os ALTA

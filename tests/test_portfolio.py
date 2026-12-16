@@ -7,6 +7,7 @@ import pandas as pd
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 import portfolio as pf  # noqa: E402
+pf.ALL_ALTA = False  # os testes antigos cobrem cota e vagas; o modo ALL_ALTA é testado no fim
 pf.SEND_MEDIA = True  # os testes antigos cobrem as regras dos MÉDIA; o desligado é testado no fim
 
 M = "2026-11"
@@ -198,3 +199,13 @@ assert "MÉDIA desligado" in pf.admit(s0, fx("EUR/USD"), idea(), "B", M)
 assert pf.admit(s0, fx("EUR/USD"), idea(), "A", M) is None
 pf.SEND_MEDIA = True
 print("MÉDIA desligado: ok")
+
+# ALL_ALTA=True (pedido do usuário, 16/12/2026): ALTA passa mesmo com cota e vagas cheias; mesmo ativo não
+pf.ALL_ALTA = True
+full = {"_trades": [{"asset": f"X{i}", "market": "crypto", "model": "DONCHIAN", "dir": "SELL", "conf": "ALTA",
+                     "status": "open", "opened": "2026-12-0%dT10:00:00+00:00" % (i % 9 + 1)} for i in range(14)]}
+assert pf.admit(full, cr("DOT/USD"), idea(), "A", "2026-12") is None
+assert "neste ativo" in pf.admit(full, cr("X3"), idea(), "A", "2026-12")
+assert "de 12" not in pf.status_line(full, "2026-12")
+pf.ALL_ALTA = False
+print("ALL_ALTA: ok")

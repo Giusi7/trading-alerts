@@ -42,7 +42,7 @@ CRYPTO_PAUSED = False
 # O filtro de "saltos/armadilhas" não passou. False = volta a enviar as 64.
 CRYPTO_ONLY_MAIN = True
 # 17/12/2026, pedido do usuário: risco sugerido MENOR na cripto (meses muito violentos). Forex/ações: RISK_PCT.
-CRYPTO_RISK_PCT = 2.0
+CRYPTO_RISK_PCT = 5.0  # 17/12/2026: usuário pediu 100 CHF (5%), igual ao forex
 # 17/12/2026, pedido do usuário: foco só no forex — ações Europa sem sinais novos. False = volta a enviar.
 EU_STOCKS_PAUSED = False
 MONTHLY_LIMIT = 12  # máximo de sinais por mês (qualidade > quantidade)

@@ -7,6 +7,7 @@ import pandas as pd
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 import portfolio as pf  # noqa: E402
+pf.CRYPTO_PAUSED = False  # os testes antigos cobrem a cripto; a pausa é testada no fim
 pf.ALL_ALTA = False  # os testes antigos cobrem cota e vagas; o modo ALL_ALTA é testado no fim
 pf.SEND_MEDIA = True  # os testes antigos cobrem as regras dos MÉDIA; o desligado é testado no fim
 
@@ -209,3 +210,10 @@ assert "neste ativo" in pf.admit(full, cr("X3"), idea(), "A", "2026-12")
 assert "de 12" not in pf.status_line(full, "2026-12")
 pf.ALL_ALTA = False
 print("ALL_ALTA: ok")
+
+# CRYPTO_PAUSED (17/12/2026): nenhum sinal de cripto; forex continua
+pf.CRYPTO_PAUSED = True
+assert "cripto em pausa" in pf.admit({}, cr("DOT/USD"), idea(), "A", "2026-12")
+assert pf.admit({}, fx("EUR/USD"), idea(), "A", "2026-12") is None
+pf.CRYPTO_PAUSED = False
+print("cripto em pausa: ok")

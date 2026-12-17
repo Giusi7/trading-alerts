@@ -133,6 +133,7 @@ def main() -> None:
     mailer.send_email = lambda subject, body: sent.append((subject, body))
 
     # --- Donchian: a VENDA alerta (controle) e a COMPRA não (média negativa nos 2 anos)
+    scanner.portfolio.CRYPTO_PAUSED = False  # o teste cobre o caminho da cripto
     scanner.portfolio.SEND_MEDIA = True  # o Donchian de cripto é MÉDIA: liga só para este controle
     venda = check_donchian_lado("SELL")
     assert any("VENDA BTC/USD" in s for s in venda), venda  # controle: o teste enxerga um e-mail

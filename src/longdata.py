@@ -22,7 +22,8 @@ UA = {"User-Agent": "Mozilla/5.0 (research script)"}
 
 def _month(sym: str, y: int, m: int, point: float) -> list[tuple]:
     url = URL.format(sym=sym, y=y, m=m - 1)  # mês começa em 00 na Dukascopy
-    for i in range(4):
+    time.sleep(1.0)  # a Dukascopy limita pedidos rápidos (503)
+    for i in range(8):
         try:
             r = requests.get(url, headers=UA, timeout=60)
             if r.status_code == 404:
@@ -30,9 +31,9 @@ def _month(sym: str, y: int, m: int, point: float) -> list[tuple]:
             r.raise_for_status()
             break
         except Exception:  # noqa: BLE001
-            if i == 3:
+            if i == 7:
                 raise
-            time.sleep(3 * (i + 1))
+            time.sleep(min(10 * 2 ** i, 120))
     if not r.content:
         return []
     raw = lzma.decompress(r.content)

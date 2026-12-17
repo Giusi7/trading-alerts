@@ -27,6 +27,7 @@ Qualidade antes de quantidade. Saldo da conta demo: 2000 CHF (`BALANCE_CHF` em `
 - **Pausa da cripto (`CRYPTO_PAUSED`):** pausada em 17/12/2026 para investigar e religada no mesmo dia (pedido do
   usuário). Investigação (`crypto_review_research.py`, branch claude/investigacao-cripto): 968 trades em 2 anos, +0.35R,
   últimos 30 dias +0.74R — mas com meses de 4–12% de acerto; só serve com risco pequeno por trade.
+  **Pausada de novo em 17/12/2026** (pedido do usuário: foco só no forex por um tempo). `False` religa.
 - **Todas as ALTA e MUITO ALTA (16/12/2026, pedido do usuário):** `ALL_ALTA = True` em config.py — sem cota de 12
   por mês e sem limite de trades abertos/trava de moeda para ALTA. Continua: 1 trade por ativo e a pausa do mês em -5R.
 - **Só ALTA e MUITO ALTA (14/12/2026, pedido do usuário):** `SEND_MEDIA = False` em config.py — nenhum sinal

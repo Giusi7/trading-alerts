@@ -68,7 +68,7 @@ def open_trades(state: dict) -> list[dict]:
 def is_alta(t: dict) -> bool:
     if t.get("conf"):
         return t["conf"] in ("ALTA", "MUITO ALTA")
-    return t.get("risk_pct", 0) >= RISK_PCT["ALTA"]  # trades antigos, sem o campo "conf"
+    return t.get("risk_pct", 0) >= 2.0  # trades antigos, sem o campo "conf" (ALTA era 2%)
 
 
 def conflict(state: dict, asset, direction: str, alta_only: bool = False,

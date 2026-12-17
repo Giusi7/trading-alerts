@@ -11,12 +11,13 @@ from dataclasses import dataclass, field
 BALANCE_CHF = 2000.0  # saldo da conta demo, em francos suíços
 FALLBACK_CHF_USD = 1.18  # só usado se ainda não houver cotação USD/CHF salva
 
-# Risco por trade conforme a confiança (% do saldo). Teto: 2%.
+# Risco SUGERIDO por trade conforme a confiança (% do saldo). 17/12/2026, pedido do usuário: 5% nos ALTA e
+# MUITO ALTA (100 CHF na conta de 2000). 10 stops seguidos = -40% da conta. O usuário decide o tamanho real.
 RISK_PCT = {
     "BAIXA": 0.25,  # não é mais enviado (sem vantagem comprovada)
-    "MÉDIA": 0.5,
-    "ALTA": 2.0,  # só a Varrida em forex/ações Europa (+0.34R / +0.23R no backtest)
-    "MUITO ALTA": 2.0,  # Varrida forex com PD+SESS (dez/2026): teto de 2%, ganha 1 vaga extra
+    "MÉDIA": 0.5,  # não é mais enviado (SEND_MEDIA=False)
+    "ALTA": 5.0,  # Varrida em forex/ações Europa (+0.34R / +0.23R no backtest)
+    "MUITO ALTA": 5.0,  # Varrida forex com PD+SESS (+0.76R no backtest)
 }
 
 # ---------------------------------------------------------------- gestão dos sinais

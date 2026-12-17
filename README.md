@@ -24,6 +24,8 @@ Qualidade antes de quantidade. Saldo da conta demo: 2000 CHF (`BALANCE_CHF` em `
 - **Cripto ALTA (dez/2026):** Donchian de VENDA com preço não esticado (≤ 2,5 ATR da EMA20) = ALTA,
   risco 2% (`src/crypto_alta_research.py`: +0,44R treino / +0,31R prova, 797 trades). Compras
   Donchian continuam MÉDIA. Sinais de cripto não ocupam as 12 vagas do mês do forex/ações.
+- **Só forex (17/12/2026, pedido do usuário):** `EU_STOCKS_PAUSED = True` e `CRYPTO_PAUSED = True` — só chegam
+  sinais ALTA/MUITO ALTA de forex. `False` religa cada mercado.
 - **Pausa da cripto (`CRYPTO_PAUSED`):** pausada em 17/12/2026 para investigar e religada no mesmo dia (pedido do
   usuário). Investigação (`crypto_review_research.py`, branch claude/investigacao-cripto): 968 trades em 2 anos, +0.35R,
   últimos 30 dias +0.74R — mas com meses de 4–12% de acerto; só serve com risco pequeno por trade.

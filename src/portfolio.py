@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import pandas as pd
 
-from config import (ALL_ALTA, CRYPTO_PAUSED, BEYOND_LIMIT_MIN_RR, MAX_OPEN_CRYPTO, MAX_OPEN_TRADES, MEDIA_UNTIL, RISK_PCT, SEND_MEDIA,
+from config import (ALL_ALTA, CRYPTO_PAUSED, EU_STOCKS_PAUSED, BEYOND_LIMIT_MIN_RR, MAX_OPEN_CRYPTO, MAX_OPEN_TRADES, MEDIA_UNTIL, RISK_PCT, SEND_MEDIA,
                     MONTH_STOP_R, MONTHLY_LIMIT, TZ_LOCAL)
 from research import cost_price
 from strategy import fmt
@@ -121,6 +121,8 @@ def month_realized_r(state: dict, month: str) -> float:
 
 def admit(state: dict, asset, idea, tr: str, month: str) -> str | None:
     """None = pode enviar; texto = motivo de não enviar."""
+    if asset.market == "eu_stock" and EU_STOCKS_PAUSED:
+        return "ações Europa em pausa (EU_STOCKS_PAUSED=True): foco só no forex"
     if asset.market == "crypto" and CRYPTO_PAUSED:
         return "cripto em pausa (CRYPTO_PAUSED=True): investigação em andamento"
     if tr == "B" and not SEND_MEDIA:

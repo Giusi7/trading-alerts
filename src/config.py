@@ -27,6 +27,8 @@ ALL_ALTA = True
 # 17/12/2026, pedido do usuário: sinais de cripto PAUSADOS enquanto a cripto ALTA é investigada
 # (ao vivo: 1 ganho e 3 perdas). Trades já abertos continuam acompanhados. False = volta a enviar.
 CRYPTO_PAUSED = True
+# 17/12/2026, pedido do usuário: foco só no forex — ações Europa sem sinais novos. False = volta a enviar.
+EU_STOCKS_PAUSED = True
 MONTHLY_LIMIT = 12  # máximo de sinais por mês (qualidade > quantidade)
 SEND_MEDIA = False  # dez/2026, pedido do usuário: só ALTA e MUITO ALTA por e-mail (True religa os MÉDIA)
 MEDIA_UNTIL = 8  # sinais MÉDIA só até o 8º do mês: sobram 4 vagas para os ALTA

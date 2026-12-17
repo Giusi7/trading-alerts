@@ -219,6 +219,14 @@ assert pf.admit({}, fx("EUR/USD"), idea(), "A", "2026-12") is None
 pf.CRYPTO_PAUSED = False
 print("cripto em pausa: ok")
 
+# CRYPTO_ONLY_MAIN (17/12/2026): só as 25 principais; risco sugerido de cripto ALTA = 2%
+assert "fora das 25" in pf.admit({}, NS(name="XDC/USD", market="crypto", currency="USD", weekend_only=True), idea(), "A", "2026-12")
+assert pf.admit({}, NS(name="SOL/USD", market="crypto", currency="USD", weekend_only=False), idea(), "A", "2026-12") is None
+import config as _cfg
+assert _cfg.risk_pct(NS(market="crypto"), "ALTA") == 2.0 and _cfg.risk_pct(NS(market="forex"), "ALTA") == 5.0
+assert len([a for a in _cfg.WATCHLIST if a.market == "crypto" and not a.weekend_only]) == 25
+print("cripto 25 principais e risco 2%: ok")
+
 # EU_STOCKS_PAUSED (17/12/2026): ações Europa sem sinais; forex continua
 pf.EU_STOCKS_PAUSED = True
 assert "ações Europa em pausa" in pf.admit({}, NS(name="SAP", market="eu_stock", currency="EUR"), idea(), "A", "2026-12")

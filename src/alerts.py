@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 
-from config import BALANCE_CHF, FALLBACK_CHF_USD, RISK_PCT, Asset
+from config import BALANCE_CHF, FALLBACK_CHF_USD, Asset, risk_pct
 from strategy import Signal, fmt
 
 
@@ -19,7 +19,7 @@ def pip_size(asset: Asset) -> float:
 
 def position(asset: Asset, sig: Signal, rates: dict[str, float]) -> tuple[str, float, float]:
     """Retorna (texto da posição, risco real em USD, % do saldo)."""
-    pct = RISK_PCT[sig.confidence]
+    pct = risk_pct(asset, sig.confidence)
     risk_usd = BALANCE_CHF * chf_usd(rates) * pct / 100
     to_usd = rates.get(asset.currency)
     if to_usd is None:

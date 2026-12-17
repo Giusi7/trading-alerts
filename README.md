@@ -24,12 +24,16 @@ Qualidade antes de quantidade. Saldo da conta demo: 2000 CHF (`BALANCE_CHF` em `
 - **Cripto ALTA (dez/2026):** Donchian de VENDA com preço não esticado (≤ 2,5 ATR da EMA20) = ALTA,
   risco 2% (`src/crypto_alta_research.py`: +0,44R treino / +0,31R prova, 797 trades). Compras
   Donchian continuam MÉDIA. Sinais de cripto não ocupam as 12 vagas do mês do forex/ações.
-- **Forex + ações Europa (17/12/2026, pedido do usuário):** `CRYPTO_PAUSED = True` (cripto sem sinais) e
+- **Forex + ações Europa (17/12/2026, pedido do usuário):** `CRYPTO_PAUSED = True` (cripto sem sinais; religada só nas 25 depois, veja abaixo) e
   `EU_STOCKS_PAUSED = False` (ações Europa foram pausadas por engano e religadas no mesmo dia).
 - **Pausa da cripto (`CRYPTO_PAUSED`):** pausada em 17/12/2026 para investigar e religada no mesmo dia (pedido do
   usuário). Investigação (`crypto_review_research.py`, branch claude/investigacao-cripto): 968 trades em 2 anos, +0.35R,
   últimos 30 dias +0.74R — mas com meses de 4–12% de acerto; só serve com risco pequeno por trade.
   **Pausada de novo em 17/12/2026** (pedido do usuário: foco só no forex por um tempo). `False` religa.
+- **Cripto só nas 25 principais, risco 2% (17/12/2026, pedido do usuário):** `CRYPTO_PAUSED = False`,
+  `CRYPTO_ONLY_MAIN = True` (as 39 criptos extras não mandam sinal) e `CRYPTO_RISK_PCT = 2.0` (forex/ações seguem 5%).
+  Pesquisa `crypto_coins_research.py` (branch claude/pesquisa-moedas-cripto): 2º ano +0.50R nas 25 vs +0.31R nas
+  outras; filtrar moedas com saltos ("armadilhas") e escolher as melhores do 1º ano NÃO passaram.
 - **Todas as ALTA e MUITO ALTA (16/12/2026, pedido do usuário):** `ALL_ALTA = True` em config.py — sem cota de 12
   por mês e sem limite de trades abertos/trava de moeda para ALTA. Continua: 1 trade por ativo e a pausa do mês em -5R.
 - **Só ALTA e MUITO ALTA (14/12/2026, pedido do usuário):** `SEND_MEDIA = False` em config.py — nenhum sinal

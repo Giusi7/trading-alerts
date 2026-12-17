@@ -25,7 +25,7 @@ import data
 import news
 from alerts import format_idea
 import portfolio
-from config import ALEX_G_ZONA_DIARIO, BALANCE_CHF, MONTH_STOP_R, PAUSED_UNTIL, EXTRA_CRYPTO_EVERY_DAY, NIGHT_BLOCK, RISK_PCT, TZ_LOCAL, WATCHLIST
+from config import ALEX_G_ZONA_DIARIO, BALANCE_CHF, MONTH_STOP_R, PAUSED_UNTIL, EXTRA_CRYPTO_EVERY_DAY, NIGHT_BLOCK, RISK_PCT, TZ_LOCAL, WATCHLIST, risk_pct
 import alexg
 import models
 from models import FVG_VALID_BARS, donchian_idea, fvg_idea, sweep_idea, wide_sweep_idea
@@ -323,7 +323,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"{asset.name}: sinal {idea.model} ({idea.confidence}) NÃO enviado — {why}")
             rejected.append(x)
             continue
-        portfolio.record(state, asset, idea, bar_end, hist, RISK_PCT[idea.confidence], now)
+        portfolio.record(state, asset, idea, bar_end, hist, risk_pct(asset, idea.confidence), now)
         status_of[id(idea)] = portfolio.status_line(state, month)
         accepted.append(x)
 

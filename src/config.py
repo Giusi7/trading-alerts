@@ -20,13 +20,29 @@ RISK_PCT = {
     "MUITO ALTA": 5.0,  # Varrida forex com PD+SESS (+0.76R no backtest)
 }
 
+
+
+def risk_pct(asset, confidence: str) -> float:
+    """Risco sugerido (% do saldo) do sinal: cripto ALTA/MUITO ALTA usa CRYPTO_RISK_PCT."""
+    pct = RISK_PCT[confidence]
+    if getattr(asset, "market", None) == "crypto" and confidence in ("ALTA", "MUITO ALTA"):
+        return min(pct, CRYPTO_RISK_PCT)
+    return pct
+
+
 # ---------------------------------------------------------------- gestão dos sinais
 # 16/12/2026, pedido do usuário: "manda todas as ALTA e MUITO ALTA" — sem cota do mês e sem limite de
 # trades abertos para ALTA/MUITO ALTA (continua: 1 trade por ativo e a pausa do mês em -5R). False = regras antigas.
 ALL_ALTA = True
 # 17/12/2026, pedido do usuário: sinais de cripto PAUSADOS enquanto a cripto ALTA é investigada
 # (ao vivo: 1 ganho e 3 perdas). Trades já abertos continuam acompanhados. False = volta a enviar.
-CRYPTO_PAUSED = True
+CRYPTO_PAUSED = False
+# 17/12/2026, pedido do usuário (após a pesquisa moeda por moeda): cripto religada SÓ nas 25 principais
+# (as que não são weekend_only). No teste treino/prova: 2º ano +0.50R nas 25 vs +0.31R nas outras 39.
+# O filtro de "saltos/armadilhas" não passou. False = volta a enviar as 64.
+CRYPTO_ONLY_MAIN = True
+# 17/12/2026, pedido do usuário: risco sugerido MENOR na cripto (meses muito violentos). Forex/ações: RISK_PCT.
+CRYPTO_RISK_PCT = 2.0
 # 17/12/2026, pedido do usuário: foco só no forex — ações Europa sem sinais novos. False = volta a enviar.
 EU_STOCKS_PAUSED = False
 MONTHLY_LIMIT = 12  # máximo de sinais por mês (qualidade > quantidade)

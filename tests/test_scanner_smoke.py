@@ -164,7 +164,7 @@ def main() -> None:
     assert by_asset["EUR/USD"]["status"] == "closed" and by_asset["EUR/USD"]["outcome"] == "TP1"
     assert by_asset["EUR/USD"]["r"] and by_asset["EUR/USD"]["r"] > 1.5
     assert by_asset["BTC/USD"]["status"] == "closed" and by_asset["BTC/USD"]["r"] is None
-    assert by_asset["GBP/USD"]["status"] == "open" and by_asset["GBP/USD"]["risk_pct"] == scanner.RISK_PCT["ALTA"]
+    assert by_asset["GBP/USD"]["status"] == "open" and by_asset["GBP/USD"]["risk_pct"] == __import__("config").FOREX_RISK_PCT
     assert isinstance(by_asset["GBP/USD"]["tags"].get("pd_sess"), bool)  # guardada p/ medir depois
 
     # segunda rodada: nada novo, não repete aviso nem sinal (o GBP/USD já está aberto)

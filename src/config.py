@@ -23,10 +23,12 @@ RISK_PCT = {
 
 
 def risk_pct(asset, confidence: str) -> float:
-    """Risco sugerido (% do saldo) do sinal: cripto ALTA/MUITO ALTA usa CRYPTO_RISK_PCT."""
+    """Risco sugerido (% do saldo): cripto ALTA usa CRYPTO_RISK_PCT, forex ALTA/MUITO ALTA usa FOREX_RISK_PCT."""
     pct = RISK_PCT[confidence]
     if getattr(asset, "market", None) == "crypto" and confidence in ("ALTA", "MUITO ALTA"):
         return min(pct, CRYPTO_RISK_PCT)
+    if getattr(asset, "market", None) == "forex" and confidence in ("ALTA", "MUITO ALTA"):
+        return FOREX_RISK_PCT
     return pct
 
 
@@ -42,6 +44,7 @@ CRYPTO_PAUSED = False
 # O filtro de "saltos/armadilhas" não passou. False = volta a enviar as 64.
 CRYPTO_ONLY_MAIN = True
 # 17/12/2026, pedido do usuário: risco sugerido MENOR na cripto (meses muito violentos). Forex/ações: RISK_PCT.
+FOREX_RISK_PCT = 10.0  # 17/12/2026: usuário pediu 200 CHF (10%) no forex ALTA/MUITO ALTA
 CRYPTO_RISK_PCT = 5.0  # 17/12/2026: usuário pediu 100 CHF (5%), igual ao forex
 # 17/12/2026, pedido do usuário: foco só no forex — ações Europa sem sinais novos. False = volta a enviar.
 EU_STOCKS_PAUSED = False

@@ -223,7 +223,7 @@ print("cripto em pausa: ok")
 assert "fora das 25" in pf.admit({}, NS(name="XDC/USD", market="crypto", currency="USD", weekend_only=True), idea(), "A", "2026-12")
 assert pf.admit({}, NS(name="SOL/USD", market="crypto", currency="USD", weekend_only=False), idea(), "A", "2026-12") is None
 import config as _cfg
-assert _cfg.risk_pct(NS(market="crypto"), "ALTA") == 5.0 and _cfg.risk_pct(NS(market="forex"), "ALTA") == 5.0
+assert _cfg.risk_pct(NS(market="crypto"), "ALTA") == 5.0 and _cfg.risk_pct(NS(market="forex"), "ALTA") == 10.0 and _cfg.risk_pct(NS(market="eu_stock"), "ALTA") == 5.0
 assert len([a for a in _cfg.WATCHLIST if a.market == "crypto" and not a.weekend_only]) == 25
 print("cripto 25 principais e risco 5%: ok")
 

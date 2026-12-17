@@ -7,7 +7,9 @@ Os meses que ainda não têm arquivo (mês atual) são completados com o Yahoo.
 from __future__ import annotations
 
 import lzma
+import os
 import struct
+import sys
 import time
 from datetime import datetime, timezone
 
@@ -20,7 +22,21 @@ URL = "https://datafeed.dukascopy.com/datafeed/{sym}/{y}/{m:02d}/BID_candles_hou
 UA = {"User-Agent": "Mozilla/5.0 (research script)"}
 
 
+CACHE = os.environ.get("DUKAS_CACHE", "cache/dukas")
+
+
 def _month(sym: str, y: int, m: int, point: float) -> list[tuple]:
+    path = os.path.join(CACHE, sym, f"{y}-{m:02d}.csv")
+    if os.path.exists(path):
+        df = pd.read_csv(path)
+        return list(df.itertuples(index=False, name=None))
+    rows = _download(sym, y, m, point)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    pd.DataFrame(rows, columns=["t", "open", "high", "low", "close"]).to_csv(path, index=False)
+    return rows
+
+
+def _download(sym: str, y: int, m: int, point: float) -> list[tuple]:
     url = URL.format(sym=sym, y=y, m=m - 1)  # mês começa em 00 na Dukascopy
     time.sleep(1.0)  # a Dukascopy limita pedidos rápidos (503)
     for i in range(8):
@@ -65,3 +81,11 @@ def forex_hourly(asset, start_year: int = 2016) -> pd.DataFrame:
     df = pd.concat([df, recent])
     df = df[~df.index.duplicated(keep="last")].sort_index()
     return df.astype(float)
+
+
+if __name__ == "__main__":  # baixa um par para o cache: python src/longdata.py EURUSD
+    from config import WATCHLIST
+    a = next(x for x in WATCHLIST if x.yahoo == sys.argv[1] + "=X")
+    t0 = time.time()
+    df = forex_hourly(a, 2016)
+    print(f"{sys.argv[1]}: {len(df)} candles, {df.index.min()} → {df.index.max()} ({time.time() - t0:.0f}s)")

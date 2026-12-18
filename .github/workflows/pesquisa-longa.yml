@@ -55,7 +55,7 @@ jobs:
           pattern: dukas-*
           path: cache/dukas
       - run: for d in cache/dukas/dukas-*; do mv "$d" "cache/dukas/${d##*/dukas-}"; done; ls cache/dukas
-      - run: python src/long_forex_research.py
+      - run: python src/long_check.py
       - run: cat results/*.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:

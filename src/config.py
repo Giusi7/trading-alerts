@@ -32,6 +32,12 @@ def risk_pct(asset, confidence: str) -> float:
     return pct
 
 
+# 21/12/2026, pedido do usuário: comissão da conta demo do TradingView (0,01% do valor negociado, por lado).
+# Só serve para mostrar no e-mail quanto a ordem custa (entrada + saída).
+COMMISSION_PCT = 0.01
+# 21/12/2026, pedido do usuário: e-mail de alarme quando os sinais fecharem N stops seguidos (só avisa).
+LOSS_STREAK_ALERT = 4
+
 # ---------------------------------------------------------------- gestão dos sinais
 # 16/12/2026, pedido do usuário: "manda todas as ALTA e MUITO ALTA" — sem cota do mês e sem limite de
 # trades abertos para ALTA/MUITO ALTA (continua: 1 trade por ativo e a pausa do mês em -5R). False = regras antigas.

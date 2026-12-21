@@ -25,7 +25,7 @@ import data
 import news
 from alerts import format_idea
 import portfolio
-from config import ALEX_G_ZONA_DIARIO, BALANCE_CHF, MONTH_STOP_R, PAUSED_UNTIL, EXTRA_CRYPTO_EVERY_DAY, NIGHT_BLOCK, RISK_PCT, TZ_LOCAL, WATCHLIST, risk_pct
+from config import ALEX_G_ZONA_DIARIO, BALANCE_CHF, LOSS_STREAK_ALERT, MONTH_STOP_R, PAUSED_UNTIL, EXTRA_CRYPTO_EVERY_DAY, NIGHT_BLOCK, RISK_PCT, TZ_LOCAL, WATCHLIST, risk_pct
 import alexg
 import models
 from models import FVG_VALID_BARS, donchian_idea, fvg_idea, sweep_idea, wide_sweep_idea
@@ -291,6 +291,27 @@ def main(argv: list[str] | None = None) -> int:
         if not a.dry_run:
             from mailer import send_email
             send_email(subject, body)
+
+    # ---- alarme de sequência ruim (pedido do usuário, 21/12/2026): só avisa, não para nada
+    streak = portfolio.loss_streak(state)
+    if streak < state.get("_streak_sent", 0):
+        state["_streak_sent"] = 0  # a sequência acabou (veio um ganho)
+    if closed_now and streak >= LOSS_STREAK_ALERT and streak > state.get("_streak_sent", 0):
+        subject = f"⚠️ ALARME — {streak} stops seguidos: hora de reavaliar"
+        body = (f"Os últimos {streak} sinais do sistema fecharam com perda, um atrás do outro.\n"
+                "O sistema NÃO parou: os sinais continuam chegando normalmente.\n\n"
+                "O que combinamos:\n"
+                "• Antes de entrar no próximo trade, pare e converse comigo (Claude) para reavaliar.\n"
+                "• Pense em baixar o risco por trade até a sequência acabar.\n"
+                "• Nada de trade de vingança para recuperar.\n\n"
+                "Sequências de stops fazem parte desta estratégia (ela acerta 30–40% das vezes),\n"
+                "mas é a hora de proteger a conta.\n"
+                "Ferramenta de apoio — não é garantia de resultado.")
+        print("\n" + "=" * 60 + f"\n{subject}\n{body}")
+        if not a.dry_run:
+            from mailer import send_email
+            send_email(subject, body)
+            state["_streak_sent"] = streak
 
     # ---- aviso único quando a pausa do mês começa (pedido do usuário, 16/12/2026)
     realized = portfolio.month_realized_r(state, month)

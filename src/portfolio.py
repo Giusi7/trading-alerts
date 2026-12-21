@@ -115,6 +115,19 @@ def cancel_open(state: dict, asset_name: str, now) -> list[dict]:
     return out
 
 
+def loss_streak(state: dict) -> int:
+    """Quantos trades fechados seguidos (os mais recentes) terminaram com perda."""
+    closed = sorted((t for t in state.get("_trades", []) if t.get("status") == "closed"
+                     and t.get("r") is not None and t.get("outcome") != "CANCELADO"),
+                    key=lambda t: t.get("closed") or "")
+    n = 0
+    for t in reversed(closed):
+        if t["r"] >= 0:
+            break
+        n += 1
+    return n
+
+
 def month_realized_r(state: dict, month: str) -> float:
     return sum(t["r"] for t in month_trades(state, month, "closed") if t.get("r") is not None)
 

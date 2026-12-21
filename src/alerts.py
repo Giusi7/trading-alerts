@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 
-from config import BALANCE_CHF, FALLBACK_CHF_USD, Asset, risk_pct
+from config import BALANCE_CHF, COMMISSION_PCT, FALLBACK_CHF_USD, Asset, risk_pct
 from strategy import Signal, fmt
 
 
@@ -43,6 +43,33 @@ def position(asset: Asset, sig: Signal, rates: dict[str, float]) -> tuple[str, f
         return "menos de 1 ação cabe nesse risco — considere pular", 0.0, pct
     real = shares * loss_per_unit
     return f"{shares} ações", real, pct
+
+
+def order_steps(asset: Asset, sig, rates: dict[str, float]) -> list[str]:
+    """Passo a passo da ordem no TradingView (pedido do usuário, 21/12/2026): SL e TP primeiro, depois o
+    risco em CHF; as unidades para conferir e a comissão estimada (entrada + saída)."""
+    pct = risk_pct(asset, sig.confidence)
+    risk_chf = BALANCE_CHF * pct / 100
+    to_usd = rates.get(asset.currency)
+    lines = ["", "📝 Como colocar no TradingView (nesta ordem):",
+             f"   1) Stop loss: {fmt(sig.stop)}",
+             f"   2) Take profit: {fmt(sig.tp1)}",
+             f"   3) Risco CHF: {risk_chf:.0f}  (com o SL certo, a plataforma calcula o tamanho)"]
+    if to_usd is None or not sig.risk:
+        return lines + ["   4) Confira o tamanho no gráfico: a linha do stop deve mostrar o risco acima."]
+    units = risk_chf * chf_usd(rates) / (sig.risk * to_usd)  # unidades do ativo para perder risk_chf no stop
+    if asset.market == "forex":
+        u_txt = f"~{units:,.0f} unidades".replace(",", ".")
+    elif asset.market == "crypto":
+        dec = 4 if sig.entry > 100 else 2 if sig.entry > 1 else 0
+        u_txt = f"~{units:,.{dec}f} {asset.name.split('/')[0]}"
+    else:
+        u_txt = f"~{units:,.0f} ações".replace(",", ".")
+    notional_chf = units * sig.entry * to_usd / chf_usd(rates)
+    fee = notional_chf * COMMISSION_PCT / 100 * 2
+    lines.append(f"   4) Confira: {u_txt} e a linha do stop mostrando ~−{risk_chf:.0f} CHF")
+    lines.append(f"   Comissão estimada: ~{fee:.0f} CHF (entrada + saída)")
+    return lines
 
 
 def _dist(asset: Asset, a: float, b: float) -> str:
@@ -165,6 +192,7 @@ def format_idea(asset: Asset, idea, tf: str, rates: dict[str, float], news_line:
         f"TP1:       {fmt(idea.tp1)}  ({_dist(asset, idea.entry, idea.tp1)}) → R:R 1:{idea.rr1:.1f}",
         f"TP2:       {fmt(idea.tp2)}  ({_dist(asset, idea.entry, idea.tp2)}) → R:R 1:{idea.rr2:.1f}",
         f"Posição:   {pos_txt}  → risco {real_risk / chf_usd(rates):.0f} CHF ({pct:g}%)",
+        *order_steps(asset, idea, rates),
         *timing_lines(hist, bar_end, idea.rr1),
         "",
         "Por quê:",

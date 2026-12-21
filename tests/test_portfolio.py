@@ -233,3 +233,13 @@ assert "ações Europa em pausa" in pf.admit({}, NS(name="SAP", market="eu_stock
 assert pf.admit({}, fx("EUR/USD"), idea(), "A", "2026-12") is None
 pf.EU_STOCKS_PAUSED = False
 print("ações Europa em pausa: ok")
+
+# loss_streak (21/12/2026): conta só as perdas seguidas mais recentes
+def _c(r, when):
+    return {"status": "closed", "r": r, "outcome": "STOP" if r < 0 else "TP1", "closed": when}
+stt = {"_trades": [_c(-1, "2026-12-01"), _c(2, "2026-12-02"), _c(-1, "2026-12-03"), _c(-1.03, "2026-12-04"),
+                   {"status": "open", "r": None}, {"status": "closed", "r": None, "outcome": "CANCELADO", "closed": "2026-12-05"}]}
+assert pf.loss_streak(stt) == 2
+stt["_trades"].append(_c(0.5, "2026-12-06"))
+assert pf.loss_streak(stt) == 0
+print("sequência de stops: ok")

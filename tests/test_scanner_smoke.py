@@ -158,6 +158,7 @@ def main() -> None:
     assert "Onde operar" in joined and re.search(r"Sinal \d+ do mês", joined), joined[:500]
     assert "CHF" in joined
     assert "Confluência PD+SESS" in joined, joined[-800:]  # etiqueta informativa (forex)
+    assert "Como colocar no TradingView" in joined and "unidades" in joined and "Comissão estimada" in joined
 
     saved = json.load(open(state_path))
     by_asset = {t["asset"]: t for t in saved["_trades"]}
@@ -188,6 +189,21 @@ def main() -> None:
     sent.clear()
     assert scanner.main(["--state", pause_path, "--force"]) == 0
     assert not any("PAUSA" in s for s, _ in sent)  # avisa uma vez só
+    assert not any("ALARME" in s for s in subjects)  # o último trade fechou no alvo: sem sequência
+
+    # alarme de stops seguidos: 3 perdas fechadas + o EUR/USD virado para VENDA (bate o stop agora) = 4 seguidas
+    t0 = dict(state["_trades"][0])
+    t0["dir"], t0["stop"], t0["tp1"] = "SELL", t0["tp1"], t0["entry"] - 3 * (t0["tp1"] - t0["entry"])
+    st = {"_fx": state["_fx"], "_trades": [t0] + losses[:3]}
+    json.dump(st, open(pause_path, "w"))
+    sent.clear()
+    assert scanner.main(["--state", pause_path, "--force"]) == 0
+    subjects = [s for s, _ in sent]
+    assert sum("ALARME — 4 stops seguidos" in s for s in subjects) == 1, subjects
+    assert not any("PAUSA" in s for s in subjects)  # -4R: ainda não é a pausa do mês
+    sent.clear()
+    assert scanner.main(["--state", pause_path, "--force"]) == 0
+    assert not any("ALARME" in s for s, _ in sent)  # avisa uma vez por sequência
     print("scanner (fumaça): todos os testes passaram")
 
 

@@ -30,6 +30,10 @@ Qualidade antes de quantidade. Saldo da conta demo: 2000 CHF (`BALANCE_CHF` em `
   usuário). Investigação (`crypto_review_research.py`, branch claude/investigacao-cripto): 968 trades em 2 anos, +0.35R,
   últimos 30 dias +0.74R — mas com meses de 4–12% de acerto; só serve com risco pequeno por trade.
   **Pausada de novo em 17/12/2026** (pedido do usuário: foco só no forex por um tempo). `False` religa.
+- **Passo a passo da ordem e alarme de stops (21/12/2026, pedido do usuário):** todo e-mail de sinal traz
+  "📝 Como colocar no TradingView": 1) SL, 2) TP, 3) Risco CHF, 4) conferir unidades e a linha do stop, mais a
+  comissão estimada (`COMMISSION_PCT = 0.01`% por lado). E quando os sinais fecham `LOSS_STREAK_ALERT = 4` stops
+  seguidos chega um e-mail "⚠️ ALARME" (uma vez por sequência; só avisa, não para nada).
 - **Cripto só nas 25 principais, risco 5% (17/12/2026, pedido do usuário; primeiro 2%, depois 5% = 100 CHF):** `CRYPTO_PAUSED = False`,
   `CRYPTO_ONLY_MAIN = True` (as 39 criptos extras não mandam sinal) e `CRYPTO_RISK_PCT = 5.0` (igual às ações). Forex ALTA/MUITO ALTA: `FOREX_RISK_PCT = 10.0` (200 CHF, pedido do usuário em 17/12/2026).
   Pesquisa `crypto_coins_research.py` (branch claude/pesquisa-moedas-cripto): 2º ano +0.50R nas 25 vs +0.31R nas

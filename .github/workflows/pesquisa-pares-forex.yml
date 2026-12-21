@@ -1,21 +1,21 @@
-name: Pesquisa longa (forex 10 anos)
+name: Pesquisa novos pares forex
 
-# Só pesquisa: baixa ~10 anos de forex 1h (Dukascopy), um par por máquina, com cache que guarda o progresso.
+# Só pesquisa: baixa ~10 anos (Dukascopy) dos pares candidatos, um por máquina, com cache, e roda o teste.
 on:
   push:
-    branches: [claude/pesquisa-longa]
+    branches: [claude/pesquisa-pares-forex]
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   baixar:
     runs-on: ubuntu-latest
-    timeout-minutes: 170
+    timeout-minutes: 300
     strategy:
       fail-fast: false
       matrix:
-        pair: [EURUSD, GBPUSD, USDJPY, USDCHF, AUDUSD, USDCAD, EURCHF]
+        pair: [GBPAUD, GBPJPY, EURJPY, EURGBP, AUDJPY, NZDUSD, EURAUD, GBPCHF, CADJPY, AUDNZD]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -28,7 +28,7 @@ jobs:
           path: cache/dukas/${{ matrix.pair }}
           key: dukas-${{ matrix.pair }}-${{ github.run_id }}
           restore-keys: dukas-${{ matrix.pair }}-
-      - run: timeout 160m python src/longdata.py ${{ matrix.pair }}
+      - run: timeout 285m python src/longdata.py ${{ matrix.pair }}
       - uses: actions/cache/save@v4
         if: always()
         with:
@@ -41,8 +41,9 @@ jobs:
 
   analisar:
     needs: baixar
+    if: always()
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -55,9 +56,5 @@ jobs:
           pattern: dukas-*
           path: cache/dukas
       - run: for d in cache/dukas/dukas-*; do mv "$d" "cache/dukas/${d##*/dukas-}"; done; ls cache/dukas
-      - run: python src/long_check.py
+      - run: python src/fx_candidates_research.py
       - run: cat results/*.md >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: resultado
-          path: results

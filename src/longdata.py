@@ -84,8 +84,8 @@ def forex_hourly(asset, start_year: int = 2016) -> pd.DataFrame:
 
 
 if __name__ == "__main__":  # baixa um par para o cache: python src/longdata.py EURUSD
-    from config import WATCHLIST
-    a = next(x for x in WATCHLIST if x.yahoo == sys.argv[1] + "=X")
+    from config import WATCHLIST, _fx
+    a = next((x for x in WATCHLIST if x.yahoo == sys.argv[1] + "=X"), None) or _fx(sys.argv[1])
     t0 = time.time()
     df = forex_hourly(a, 2016)
     print(f"{sys.argv[1]}: {len(df)} candles, {df.index.min()} → {df.index.max()} ({time.time() - t0:.0f}s)")

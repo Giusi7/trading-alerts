@@ -8,7 +8,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 # ---------------------------------------------------------------- conta demo
-BALANCE_CHF = 2000.0  # saldo da conta demo, em francos suíços
+BALANCE_CHF = 1977.0  # saldo da conta demo, em francos suíços (21/12/2026, informado pelo usuário)
 FALLBACK_CHF_USD = 1.18  # só usado se ainda não houver cotação USD/CHF salva
 
 # Risco SUGERIDO por trade conforme a confiança (% do saldo). 17/12/2026, pedido do usuário: 5% nos ALTA e

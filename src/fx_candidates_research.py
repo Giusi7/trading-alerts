@@ -26,8 +26,13 @@ from research import st
 from strategy import Engine
 
 # spread ida e volta em pips (estimativa conservadora para conta de varejo)
-CANDIDATES = {"GBPAUD": 2.8, "GBPJPY": 2.5, "EURJPY": 1.8, "EURGBP": 1.5, "AUDJPY": 1.8,
-              "NZDUSD": 1.5, "EURAUD": 2.2, "GBPCHF": 2.5, "CADJPY": 2.2, "AUDNZD": 2.5}
+# (mesmos custos da pesquisa de 06/12/2026, que testou estes 14 pares só em 2 anos: passaram CAD/JPY e GBP/AUD,
+#  mas com poucos trades — o histórico de 10 anos resolve isso)
+CANDIDATES = {
+    "NZDUSD": 1.8, "EURGBP": 1.8, "EURJPY": 2.0, "GBPJPY": 3.0, "AUDJPY": 2.2,
+    "CADJPY": 2.5, "CHFJPY": 3.0, "GBPCHF": 3.0, "EURAUD": 2.8, "GBPAUD": 3.5,
+    "EURCAD": 2.8, "GBPCAD": 3.5, "AUDCAD": 2.5, "AUDNZD": 2.8,
+}
 
 
 def run(a, h1, dl) -> dict:

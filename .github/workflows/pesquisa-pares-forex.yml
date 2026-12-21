@@ -3,7 +3,7 @@ name: Pesquisa novos pares forex
 # Só pesquisa: baixa ~10 anos (Dukascopy) dos pares candidatos, um por máquina, com cache, e roda o teste.
 on:
   push:
-    branches: [claude/pesquisa-pares-forex]
+    branches: [claude/pesquisa-pares-10anos]
 
 permissions:
   contents: read
@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        pair: [GBPAUD, GBPJPY, EURJPY, EURGBP, AUDJPY, NZDUSD, EURAUD, GBPCHF, CADJPY, AUDNZD]
+        pair: [NZDUSD, EURGBP, EURJPY, GBPJPY, AUDJPY, CADJPY, CHFJPY, GBPCHF, EURAUD, GBPAUD, EURCAD, GBPCAD, AUDCAD, AUDNZD]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

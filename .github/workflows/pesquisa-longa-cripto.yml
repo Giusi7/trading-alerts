@@ -1,0 +1,59 @@
+name: Pesquisa longa (cripto desde 2016)
+
+# Só pesquisa: baixa o histórico 1h da Coinbase em 4 máquinas, com cache, e roda a análise.
+on:
+  push:
+    branches: [claude/pesquisa-longa-cripto]
+
+permissions:
+  contents: read
+
+jobs:
+  baixar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 170
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - uses: actions/cache/restore@v4
+        with:
+          path: cache/coinbase
+          key: cb-${{ matrix.shard }}-${{ github.run_id }}
+          restore-keys: cb-${{ matrix.shard }}-
+      - run: python src/longcrypto.py ${{ matrix.shard }} 4
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: cache/coinbase
+          key: cb-${{ matrix.shard }}-${{ github.run_id }}-${{ github.run_attempt }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cb-${{ matrix.shard }}
+          path: cache/coinbase
+
+  analisar:
+    needs: baixar
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: cb-*
+          path: cache/coinbase
+          merge-multiple: true
+      - run: python src/long_crypto_research.py
+      - run: cat results/*.md >> "$GITHUB_STEP_SUMMARY"

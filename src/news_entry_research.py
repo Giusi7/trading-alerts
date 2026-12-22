@@ -24,6 +24,7 @@ import sys
 import numpy as np
 import pandas as pd
 import requests
+from urllib.parse import quote
 
 PAIRS = {  # spread normal em pips
     "EURUSD": 1.0, "GBPUSD": 1.4, "USDJPY": 1.2, "USDCHF": 1.5,
@@ -83,7 +84,7 @@ def _gh(repo: str) -> list[pd.DataFrame]:
         files = [t["path"] for t in tree.get("tree", []) if t["path"].endswith((".csv", ".parquet", ".json"))]
         print(f"GH {repo}: {files[:20]}")
         for f in files:
-            r = requests.get(f"https://raw.githubusercontent.com/{repo}/HEAD/{f}", headers=UA, timeout=300)
+            r = requests.get(f"https://raw.githubusercontent.com/{repo}/HEAD/{quote(f)}", headers=UA, timeout=300)
             if r.status_code != 200:
                 continue
             df = _read_any(f, r.content)
@@ -119,7 +120,7 @@ def _normalize(df: pd.DataFrame) -> pd.DataFrame | None:
         print(f"  {src}: não reconheci as colunas (cur={cur} imp={imp} ev={ev} dt={dt} d={d} t={t})")
         return None
     if dt:
-        when = pd.to_datetime(df[dt], errors="coerce", utc=False)
+        when = pd.to_datetime(df[dt], errors="coerce", utc=True)
     else:
         raw = df[d].astype(str) + (" " + df[t].astype(str) if t else "")
         when = pd.to_datetime(raw, errors="coerce")
@@ -139,11 +140,14 @@ def _normalize(df: pd.DataFrame) -> pd.DataFrame | None:
 def _fix_tz(ev: pd.DataFrame) -> pd.DataFrame:
     """Descobre o fuso do arquivo: o Payroll dos EUA sai às 8:30 de Nova York."""
     w = ev["when"]
-    if getattr(w.dt, "tz", None) is not None:
-        ev["when"] = w.dt.tz_convert("UTC")
-        return ev
     nfp = ev[ev["event"].str.contains("Non-Farm Employment Change|Nonfarm Payrolls|Non-Farm Payrolls",
                                       case=False) & (ev["ccy"] == "USD")]
+    if getattr(w.dt, "tz", None) is not None:
+        ev["when"] = w.dt.tz_convert("UTC")
+        loc = nfp["when"].dt.tz_convert("America/New_York")
+        s = float(((loc.dt.hour == 8) & (loc.dt.minute == 30)).mean()) if len(loc) else 0
+        print(f"  {ev.attrs.get('src')}: fuso já no arquivo; Payroll às 8:30 NY em {s:.0%} de {len(nfp)}")
+        return ev
     best, score = "UTC", -1.0
     for tz in ["UTC", "America/New_York", "Europe/London", "Europe/Berlin", "Asia/Tokyo",
                "Etc/GMT+5", "Etc/GMT-2", "Etc/GMT-3"]:

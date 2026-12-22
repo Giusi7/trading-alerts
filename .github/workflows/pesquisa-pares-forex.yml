@@ -2,8 +2,7 @@ name: Pesquisa novos pares forex
 
 # Só pesquisa: baixa ~10 anos (Dukascopy) dos pares candidatos, um por máquina, com cache, e roda o teste.
 on:
-  push:
-    branches: [claude/pesquisa-pares-10anos]
+  workflow_dispatch:
 
 permissions:
   contents: read

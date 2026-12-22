@@ -1,0 +1,30 @@
+name: Pesquisa novos pares forex (analise)
+
+# Só pesquisa: usa os dados de 10 anos já baixados na rodada 50911211910.
+on:
+  push:
+    branches: [claude/pesquisa-pares-10anos]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  analisar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: dukas-*
+          path: cache/dukas
+          run-id: 50911211910
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - run: for d in cache/dukas/dukas-*; do mv "$d" "cache/dukas/${d##*/dukas-}"; done; ls cache/dukas
+      - run: python src/fx_candidates_research.py

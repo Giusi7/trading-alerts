@@ -51,6 +51,10 @@ def main() -> int:
     passed = []
     for pair, spread in CANDIDATES.items():
         a = _fx(pair)
+        if not os.path.isdir(os.path.join(longdata.CACHE, pair)):
+            print("sem dados de 10 anos:", pair, flush=True)  # download falhou: não baixa de novo aqui
+            md.append(f"| {a.name} | {spread} pips | sem dados 10 anos | | | | | |")
+            continue
         pip = 0.01 if pair.endswith("JPY") else 0.0001
         model_stats.cost_price = lambda asset, price, c=spread * pip: c  # custo do par cruzado
         try:
@@ -71,7 +75,7 @@ def main() -> int:
             if ok:
                 passed.append(a.name)
             md.append(f"| {a.name} | {spread} pips | {f(s1)} | {f(s2)} | {f(sl)} | {pos} | {f(sm)} | {'✅' if ok else '❌'} |")
-            print("ok", pair, flush=True)
+            print("ok", pair, md[-1], flush=True)
         except Exception:  # noqa: BLE001
             traceback.print_exc()
             md.append(f"| {a.name} | {spread} pips | erro | | | | | |")

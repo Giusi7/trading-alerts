@@ -120,7 +120,12 @@ def _normalize(df: pd.DataFrame) -> pd.DataFrame | None:
         print(f"  {src}: não reconheci as colunas (cur={cur} imp={imp} ev={ev} dt={dt} d={d} t={t})")
         return None
     if dt:
-        when = pd.to_datetime(df[dt], errors="coerce", utc=True)
+        rawtxt = df[dt].astype(str)
+        print("  exemplos crus:", rawtxt[df[ev].astype(str).str.contains("Non-Farm Employment", case=False)].head(4).tolist())
+        aware = pd.to_datetime(df[dt], errors="coerce", utc=True)
+        naive = pd.to_datetime(rawtxt.str.replace(r"([+-]\d\d:?\d\d|Z)$", "", regex=True), errors="coerce")
+        when = naive
+        df = df.assign(_aware=aware)
     else:
         raw = df[d].astype(str) + (" " + df[t].astype(str) if t else "")
         when = pd.to_datetime(raw, errors="coerce")
@@ -130,6 +135,8 @@ def _normalize(df: pd.DataFrame) -> pd.DataFrame | None:
         "impact": df[imp].astype(str).str.lower(),
         "event": df[ev].astype(str).str.strip(),
     }).dropna(subset=["when"])
+    if "_aware" in df.columns:
+        out["aware"] = df.loc[out.index, "_aware"]
     out = out[out["impact"].str.contains("high|red|3")]
     out.attrs["src"] = src
     print(f"  {src}: {len(out)} notícias de impacto alto, "
@@ -142,13 +149,12 @@ def _fix_tz(ev: pd.DataFrame) -> pd.DataFrame:
     w = ev["when"]
     nfp = ev[ev["event"].str.contains("Non-Farm Employment Change|Nonfarm Payrolls|Non-Farm Payrolls",
                                       case=False) & (ev["ccy"] == "USD")]
-    if getattr(w.dt, "tz", None) is not None:
-        ev["when"] = w.dt.tz_convert("UTC")
-        loc = nfp["when"].dt.tz_convert("America/New_York")
-        s = float(((loc.dt.hour == 8) & (loc.dt.minute == 30)).mean()) if len(loc) else 0
-        print(f"  {ev.attrs.get('src')}: fuso já no arquivo; Payroll às 8:30 NY em {s:.0%} de {len(nfp)}")
-        return ev
     best, score = "UTC", -1.0
+    if "aware" in ev.columns:
+        loc = nfp["aware"].dropna().dt.tz_convert("America/New_York")
+        score = float(((loc.dt.hour == 8) & (loc.dt.minute == 30)).mean()) if len(loc) else 0
+        best = "OFFSET_DO_ARQUIVO"
+        print(f"  com o offset escrito no arquivo: Payroll às 8:30 NY em {score:.0%}")
     for tz in ["UTC", "America/New_York", "Europe/London", "Europe/Berlin", "Asia/Tokyo",
                "Etc/GMT+5", "Etc/GMT-2", "Etc/GMT-3"]:
         try:
@@ -160,7 +166,13 @@ def _fix_tz(ev: pd.DataFrame) -> pd.DataFrame:
             best, score = tz, s
     print(f"  {ev.attrs.get('src')}: fuso detectado {best} (Payroll às 8:30 NY em {score:.0%} dos casos, "
           f"{len(nfp)} Payrolls)")
-    ev["when"] = ev["when"].dt.tz_localize(best, ambiguous="NaT", nonexistent="NaT").dt.tz_convert("UTC")
+    if score < 0.8:
+        print("  AVISO: fuso incerto — fonte descartada")
+        return ev.iloc[0:0]
+    if best == "OFFSET_DO_ARQUIVO":
+        ev["when"] = ev["aware"].dt.tz_convert("UTC")
+    else:
+        ev["when"] = ev["when"].dt.tz_localize(best, ambiguous="NaT", nonexistent="NaT").dt.tz_convert("UTC")
     return ev.dropna(subset=["when"])
 
 
@@ -168,7 +180,7 @@ def load_news() -> pd.DataFrame:
     frames = []
     for repo in HF:
         frames += _hf(repo)
-    frames += _gh(GH)
+    # EPSOFT (GitHub) cobre só 2007-2023 e já está dentro do arquivo do Forex Factory acima
     good = []
     for df in frames:
         n = _normalize(df)

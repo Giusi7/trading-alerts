@@ -155,13 +155,14 @@ def _fix_tz(ev: pd.DataFrame) -> pd.DataFrame:
         score = float(((loc.dt.hour == 8) & (loc.dt.minute == 30)).mean()) if len(loc) else 0
         best = "OFFSET_DO_ARQUIVO"
         print(f"  com o offset escrito no arquivo: Payroll às 8:30 NY em {score:.0%}")
-    for tz in ["UTC", "America/New_York", "Europe/London", "Europe/Berlin", "Asia/Tokyo",
+    for tz in ["Asia/Tehran", "UTC", "America/New_York", "Europe/London", "Europe/Berlin", "Asia/Tokyo",
                "Etc/GMT+5", "Etc/GMT-2", "Etc/GMT-3"]:
         try:
             loc = nfp["when"].dt.tz_localize(tz, ambiguous="NaT", nonexistent="NaT").dt.tz_convert("America/New_York")
         except Exception:  # noqa: BLE001
             continue
         s = float(((loc.dt.hour == 8) & (loc.dt.minute == 30)).mean()) if len(loc) else 0
+        print(f"    fuso {tz}: Payroll às 8:30 NY em {s:.0%}")
         if s > score:
             best, score = tz, s
     print(f"  {ev.attrs.get('src')}: fuso detectado {best} (Payroll às 8:30 NY em {score:.0%} dos casos, "

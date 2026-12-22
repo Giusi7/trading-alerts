@@ -148,7 +148,12 @@ def _fix_tz(ev: pd.DataFrame) -> pd.DataFrame:
     """Descobre o fuso do arquivo: o Payroll dos EUA sai às 8:30 de Nova York."""
     w = ev["when"]
     nfp = ev[ev["event"].str.contains("Non-Farm Employment Change|Nonfarm Payrolls|Non-Farm Payrolls",
-                                      case=False) & (ev["ccy"] == "USD")]
+                                      case=False) & ~ev["event"].str.contains("ADP", case=False)
+             & (ev["ccy"] == "USD")]
+    if "aware" in nfp.columns:
+        ny = nfp["aware"].dt.tz_convert("America/New_York")
+        tab = pd.DataFrame({"ano": ny.dt.year, "hora": ny.dt.strftime("%H:%M")})
+        print(tab.groupby("ano")["hora"].agg(lambda x: x.value_counts().head(3).to_dict()).to_string())
     best, score = "UTC", -1.0
     if "aware" in ev.columns:
         loc = nfp["aware"].dropna().dt.tz_convert("America/New_York")

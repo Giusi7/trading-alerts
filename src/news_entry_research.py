@@ -20,6 +20,7 @@ import glob
 import io
 import os
 import sys
+import time
 
 import numpy as np
 import pandas as pd
@@ -60,10 +61,17 @@ def _hf(repo: str) -> list[pd.DataFrame]:
     try:
         info = requests.get(f"https://huggingface.co/api/datasets/{repo}", headers=UA, timeout=60).json()
         files = [s["rfilename"] for s in info.get("siblings", [])]
+        if not files:  # a listagem às vezes vem vazia (limite do site): usa o nome conhecido
+            print(f"  listagem vazia ({str(info)[:150]}), tentando forex_factory_cache.csv")
+            files = ["forex_factory_cache.csv"]
         print(f"HF {repo}: {files}")
         for f in files:
             if f.endswith((".csv", ".parquet", ".json", ".jsonl")):
-                r = requests.get(f"https://huggingface.co/datasets/{repo}/resolve/main/{f}", headers=UA, timeout=300)
+                for k in range(5):
+                    r = requests.get(f"https://huggingface.co/datasets/{repo}/resolve/main/{f}", headers=UA, timeout=300)
+                    if r.status_code == 200:
+                        break
+                    print(f"  HTTP {r.status_code}, nova tentativa"); time.sleep(30 * (k + 1))
                 r.raise_for_status()
                 df = _read_any(f, r.content)
                 if df is not None:
@@ -185,8 +193,10 @@ def _fix_tz(ev: pd.DataFrame) -> pd.DataFrame:
 
 def load_news() -> pd.DataFrame:
     frames = []
-    for repo in HF:
+    for repo in HF:  # a segunda é cópia idêntica: só se a primeira falhar
         frames += _hf(repo)
+        if frames:
+            break
     # EPSOFT (GitHub) cobre só 2007-2023 e já está dentro do arquivo do Forex Factory acima
     good = []
     for df in frames:

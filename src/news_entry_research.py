@@ -144,42 +144,43 @@ def _normalize(df: pd.DataFrame) -> pd.DataFrame | None:
     return out
 
 
+def _share(ev: pd.DataFrame, pat: str, ccy: str, tz: str, hhmm: set[str], exclude: str = "^$") -> str:
+    d = ev[ev["event"].str.contains(pat, case=False) & ~ev["event"].str.contains(exclude, case=False)
+           & (ev["ccy"] == ccy) & (ev["when"] >= pd.Timestamp("2016-01-01", tz="UTC"))]
+    if d.empty:
+        return "sem casos"
+    loc = d["when"].dt.tz_convert(tz).dt.strftime("%H:%M")
+    return f"{loc.isin(hhmm).mean():.0%} de {len(d)}"
+
+
 def _fix_tz(ev: pd.DataFrame) -> pd.DataFrame:
-    """Descobre o fuso do arquivo: o Payroll dos EUA sai às 8:30 de Nova York."""
-    w = ev["when"]
-    nfp = ev[ev["event"].str.contains("Non-Farm Employment Change|Nonfarm Payrolls|Non-Farm Payrolls",
-                                      case=False) & ~ev["event"].str.contains("ADP", case=False)
-             & (ev["ccy"] == "USD")]
-    if "aware" in nfp.columns:
-        ny = nfp["aware"].dt.tz_convert("America/New_York")
-        tab = pd.DataFrame({"ano": ny.dt.year, "hora": ny.dt.strftime("%H:%M")})
-        print(tab.groupby("ano")["hora"].agg(lambda x: x.value_counts().head(3).to_dict()).to_string())
-    best, score = "UTC", -1.0
-    if "aware" in ev.columns:
-        loc = nfp["aware"].dropna().dt.tz_convert("America/New_York")
-        score = float(((loc.dt.hour == 8) & (loc.dt.minute == 30)).mean()) if len(loc) else 0
-        best = "OFFSET_DO_ARQUIVO"
-        print(f"  com o offset escrito no arquivo: Payroll às 8:30 NY em {score:.0%}")
-    for tz in ["Asia/Tehran", "UTC", "America/New_York", "Europe/London", "Europe/Berlin", "Asia/Tokyo",
-               "Etc/GMT+5", "Etc/GMT-2", "Etc/GMT-3"]:
-        try:
-            loc = nfp["when"].dt.tz_localize(tz, ambiguous="NaT", nonexistent="NaT").dt.tz_convert("America/New_York")
-        except Exception:  # noqa: BLE001
-            continue
-        s = float(((loc.dt.hour == 8) & (loc.dt.minute == 30)).mean()) if len(loc) else 0
-        print(f"    fuso {tz}: Payroll às 8:30 NY em {s:.0%}")
-        if s > score:
-            best, score = tz, s
-    print(f"  {ev.attrs.get('src')}: fuso detectado {best} (Payroll às 8:30 NY em {score:.0%} dos casos, "
-          f"{len(nfp)} Payrolls)")
-    if score < 0.8:
-        print("  AVISO: fuso incerto — fonte descartada")
+    """O arquivo do Forex Factory tem horários deslocados (rótulo +03:30 errado).
+    Calibração pelo Payroll (8:30 Nova York): a partir de 2013 o horário escrito está 7h adiantado,
+    e 8h nas semanas em que os EUA já estão no horário de verão e a Europa ainda não.
+    Depois confiro com outras notícias de horário conhecido; se não bater, a fonte é descartada."""
+    a = ev["aware"]
+    approx = a - pd.Timedelta(hours=7)
+    us = approx.dt.tz_convert("America/New_York").map(lambda x: x.dst() != pd.Timedelta(0))
+    uk = approx.dt.tz_convert("Europe/London").map(lambda x: x.dst() != pd.Timedelta(0))
+    shift = pd.to_timedelta(np.where(us & ~uk, 8, 7), unit="h")
+    ev = ev.copy()
+    ev["when"] = (a - shift).dt.tz_convert("UTC")
+    ev = ev[ev["when"] >= pd.Timestamp("2015-06-01", tz="UTC")]
+    checks = {
+        "Payroll EUA 8:30 NY": _share(ev, "Non-Farm Employment Change", "USD", "America/New_York", {"08:30"}, "ADP"),
+        "CPI EUA 8:30 NY": _share(ev, "^CPI m/m$", "USD", "America/New_York", {"08:30"}),
+        "Juros BCE 13:45/14:15 Frankfurt": _share(ev, "Main Refinancing Rate|Deposit Facility Rate|Monetary Policy Statement",
+                                                  "EUR", "Europe/Berlin", {"13:45", "14:15", "14:30"}),
+        "Juros RBA 14:30 Sydney": _share(ev, "Cash Rate", "AUD", "Australia/Sydney", {"14:30"}),
+        "Emprego Canadá 8:30 NY": _share(ev, "Employment Change", "CAD", "America/New_York", {"08:30"}),
+    }
+    for k, v in checks.items():
+        print(f"  conferência horário — {k}: {v}")
+    nfp = checks["Payroll EUA 8:30 NY"]
+    if nfp == "sem casos" or int(nfp.split("%")[0]) < 80:
+        print("  AVISO: horários não conferem — fonte descartada")
         return ev.iloc[0:0]
-    if best == "OFFSET_DO_ARQUIVO":
-        ev["when"] = ev["aware"].dt.tz_convert("UTC")
-    else:
-        ev["when"] = ev["when"].dt.tz_localize(best, ambiguous="NaT", nonexistent="NaT").dt.tz_convert("UTC")
-    return ev.dropna(subset=["when"])
+    return ev
 
 
 def load_news() -> pd.DataFrame:

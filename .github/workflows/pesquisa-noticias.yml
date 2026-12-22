@@ -1,0 +1,30 @@
+name: Pesquisa noticias como entrada
+
+# Só pesquisa: não mexe no sistema. Usa os preços 10 anos já baixados (artefatos da pesquisa longa).
+on:
+  push:
+    branches: [claude/pesquisa-noticias]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  testar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pandas numpy requests pyarrow
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: dukas-*
+          path: dl
+          run-id: 50216171038
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - run: python src/news_entry_research.py
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

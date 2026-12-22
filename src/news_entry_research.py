@@ -1,0 +1,298 @@
+"""PESQUISA: notícia forte como ENTRADA (não é usado pelo scanner).
+
+Ideia testada: numa notícia de impacto ALTO de uma moeda do par, esperar o candle de 1h da
+notícia fechar e entrar
+  - MOMENTO: na direção desse candle (stop no outro extremo do candle, alvo 2R), ou
+  - CONTRA:  contra a direção desse candle (stop no extremo do candle, alvo 2R).
+Saída: stop, alvo, ou fechamento depois de 24h. Se stop e alvo no mesmo candle, conta stop.
+Custos: spread normal x2 (spread alarga na notícia) + comissão 0,01% por lado.
+
+Regra para PASSAR (escrita antes de ver o resultado):
+  treino 2016-2020 média >= +0,10R com >= 100 trades  E  teste 2021+ média >= +0,10R com >= 100.
+
+Notícias: calendário histórico do Forex Factory (cópias públicas), juntando as fontes disponíveis.
+Preços: Dukascopy 1h (artefatos da pesquisa longa), pasta dl/dukas-PAR/AAAA-MM.csv.
+"""
+
+from __future__ import annotations
+
+import glob
+import io
+import os
+import sys
+
+import numpy as np
+import pandas as pd
+import requests
+
+PAIRS = {  # spread normal em pips
+    "EURUSD": 1.0, "GBPUSD": 1.4, "USDJPY": 1.2, "USDCHF": 1.5,
+    "AUDUSD": 1.3, "USDCAD": 1.6, "EURCHF": 2.0,
+}
+NEWS_SPREAD_MULT = 2.0
+COMMISSION_PCT = 0.01
+TP_R = 2.0
+MAX_BARS = 24
+SPLIT = pd.Timestamp("2021-01-01", tz="UTC")
+UA = {"User-Agent": "Mozilla/5.0 (research script)"}
+
+HF = ["Tropstan/Forex_Factory_Calendar", "oprizzle/Forex_Factory_Calendar"]
+GH = "EPSOFT/dataset-forexfactory"
+
+
+# ---------------------------------------------------------------- notícias
+def _read_any(name: str, content: bytes) -> pd.DataFrame | None:
+    try:
+        if name.endswith(".parquet"):
+            return pd.read_parquet(io.BytesIO(content))
+        if name.endswith(".csv"):
+            return pd.read_csv(io.BytesIO(content), low_memory=False)
+        if name.endswith(".json") or name.endswith(".jsonl"):
+            return pd.read_json(io.BytesIO(content), lines=name.endswith(".jsonl"))
+    except Exception as e:  # noqa: BLE001
+        print(f"  não li {name}: {e}")
+    return None
+
+
+def _hf(repo: str) -> list[pd.DataFrame]:
+    out = []
+    try:
+        info = requests.get(f"https://huggingface.co/api/datasets/{repo}", headers=UA, timeout=60).json()
+        files = [s["rfilename"] for s in info.get("siblings", [])]
+        print(f"HF {repo}: {files}")
+        for f in files:
+            if f.endswith((".csv", ".parquet", ".json", ".jsonl")):
+                r = requests.get(f"https://huggingface.co/datasets/{repo}/resolve/main/{f}", headers=UA, timeout=300)
+                r.raise_for_status()
+                df = _read_any(f, r.content)
+                if df is not None:
+                    df.attrs["src"] = f"hf:{repo}/{f}"
+                    out.append(df)
+    except Exception as e:  # noqa: BLE001
+        print(f"HF {repo} falhou: {e}")
+    return out
+
+
+def _gh(repo: str) -> list[pd.DataFrame]:
+    out = []
+    try:
+        tok = os.environ.get("GH_TOKEN", "")
+        h = {"Authorization": f"Bearer {tok}"} if tok else {}
+        tree = requests.get(f"https://api.github.com/repos/{repo}/git/trees/HEAD?recursive=1",
+                            headers=h, timeout=60).json()
+        files = [t["path"] for t in tree.get("tree", []) if t["path"].endswith((".csv", ".parquet", ".json"))]
+        print(f"GH {repo}: {files[:20]}")
+        for f in files:
+            r = requests.get(f"https://raw.githubusercontent.com/{repo}/HEAD/{f}", headers=UA, timeout=300)
+            if r.status_code != 200:
+                continue
+            df = _read_any(f, r.content)
+            if df is not None:
+                df.attrs["src"] = f"gh:{repo}/{f}"
+                out.append(df)
+    except Exception as e:  # noqa: BLE001
+        print(f"GH {repo} falhou: {e}")
+    return out
+
+
+def _pick(cols, *keys, avoid=()):
+    for k in keys:
+        for c in cols:
+            lc = c.lower()
+            if k in lc and not any(a in lc for a in avoid):
+                return c
+    return None
+
+
+def _normalize(df: pd.DataFrame) -> pd.DataFrame | None:
+    src = df.attrs.get("src", "?")
+    cols = list(df.columns)
+    print(f"{src}: {len(df)} linhas, colunas {cols}")
+    print(df.head(3).to_string()[:800])
+    cur = _pick(cols, "currency", "curr", "country", "symbol")
+    imp = _pick(cols, "impact", "importance", "volatility")
+    ev = _pick(cols, "event", "title", "name", "news", avoid=("date", "time"))
+    dt = _pick(cols, "datetime", "date_time", "timestamp")
+    d = _pick(cols, "date") if dt is None else None
+    t = _pick(cols, "time", avoid=("date",)) if dt is None else None
+    if not (cur and imp and ev and (dt or d)):
+        print(f"  {src}: não reconheci as colunas (cur={cur} imp={imp} ev={ev} dt={dt} d={d} t={t})")
+        return None
+    if dt:
+        when = pd.to_datetime(df[dt], errors="coerce", utc=False)
+    else:
+        raw = df[d].astype(str) + (" " + df[t].astype(str) if t else "")
+        when = pd.to_datetime(raw, errors="coerce")
+    out = pd.DataFrame({
+        "when": when,
+        "ccy": df[cur].astype(str).str.upper().str.strip().str[:3],
+        "impact": df[imp].astype(str).str.lower(),
+        "event": df[ev].astype(str).str.strip(),
+    }).dropna(subset=["when"])
+    out = out[out["impact"].str.contains("high|red|3")]
+    out.attrs["src"] = src
+    print(f"  {src}: {len(out)} notícias de impacto alto, "
+          f"{out['when'].min()} → {out['when'].max()}")
+    return out
+
+
+def _fix_tz(ev: pd.DataFrame) -> pd.DataFrame:
+    """Descobre o fuso do arquivo: o Payroll dos EUA sai às 8:30 de Nova York."""
+    w = ev["when"]
+    if getattr(w.dt, "tz", None) is not None:
+        ev["when"] = w.dt.tz_convert("UTC")
+        return ev
+    nfp = ev[ev["event"].str.contains("Non-Farm Employment Change|Nonfarm Payrolls|Non-Farm Payrolls",
+                                      case=False) & (ev["ccy"] == "USD")]
+    best, score = "UTC", -1.0
+    for tz in ["UTC", "America/New_York", "Europe/London", "Europe/Berlin", "Asia/Tokyo",
+               "Etc/GMT+5", "Etc/GMT-2", "Etc/GMT-3"]:
+        try:
+            loc = nfp["when"].dt.tz_localize(tz, ambiguous="NaT", nonexistent="NaT").dt.tz_convert("America/New_York")
+        except Exception:  # noqa: BLE001
+            continue
+        s = float(((loc.dt.hour == 8) & (loc.dt.minute == 30)).mean()) if len(loc) else 0
+        if s > score:
+            best, score = tz, s
+    print(f"  {ev.attrs.get('src')}: fuso detectado {best} (Payroll às 8:30 NY em {score:.0%} dos casos, "
+          f"{len(nfp)} Payrolls)")
+    ev["when"] = ev["when"].dt.tz_localize(best, ambiguous="NaT", nonexistent="NaT").dt.tz_convert("UTC")
+    return ev.dropna(subset=["when"])
+
+
+def load_news() -> pd.DataFrame:
+    frames = []
+    for repo in HF:
+        frames += _hf(repo)
+    frames += _gh(GH)
+    good = []
+    for df in frames:
+        n = _normalize(df)
+        if n is not None and len(n):
+            good.append(_fix_tz(n))
+    if not good:
+        sys.exit("Nenhuma fonte de notícias utilizável.")
+    ev = pd.concat(good, ignore_index=True)
+    ev["hour"] = ev["when"].dt.floor("h")
+    ev = ev.drop_duplicates(subset=["hour", "ccy", "event"])
+    print(f"\nNotícias fortes juntas (sem duplicadas): {len(ev)}, {ev['when'].min()} → {ev['when'].max()}")
+    print(ev["ccy"].value_counts().head(10).to_string())
+    return ev
+
+
+# ---------------------------------------------------------------- preços
+def load_prices(pair: str) -> pd.DataFrame | None:
+    files = sorted(glob.glob(f"dl/dukas-{pair}/*.csv"))
+    if not files:
+        print(f"{pair}: sem preços")
+        return None
+    df = pd.concat([pd.read_csv(f) for f in files], ignore_index=True)
+    df.index = pd.to_datetime(df["t"], unit="s", utc=True)
+    df = df.drop(columns="t")
+    return df[~df.index.duplicated()].sort_index()
+
+
+# ---------------------------------------------------------------- simulação
+def simulate(pair: str, px: pd.DataFrame, ev: pd.DataFrame) -> list[dict]:
+    pip = 0.01 if pair.endswith("JPY") else 0.0001
+    spread = PAIRS[pair] * NEWS_SPREAD_MULT * pip
+    ccys = {pair[:3], pair[3:]}
+    mine = ev[ev["ccy"].isin(ccys)]
+    hours = mine.groupby("hour")["event"].apply(lambda s: " + ".join(sorted(set(s))[:3]))
+    idx = px.index
+    o, h, l, c = (px[k].to_numpy() for k in ("open", "high", "low", "close"))
+    pos = pd.Series(np.arange(len(idx)), index=idx)
+    out = []
+    for hr, name in hours.items():
+        if hr not in pos.index:
+            continue
+        i = int(pos[hr])
+        if i + 1 >= len(idx):
+            continue
+        move = c[i] - o[i]
+        if abs(move) < spread:
+            continue
+        up = move > 0
+        entry = c[i]
+        for variant in ("MOMENTO", "CONTRA"):
+            buy = up if variant == "MOMENTO" else not up
+            sl = l[i] if buy else h[i]
+            risk = (entry - sl) if buy else (sl - entry)
+            if risk < 2 * spread:
+                continue
+            tp = entry + TP_R * risk if buy else entry - TP_R * risk
+            r = None
+            last = min(i + MAX_BARS, len(idx) - 1)
+            for j in range(i + 1, last + 1):
+                if (l[j] <= sl) if buy else (h[j] >= sl):
+                    r = -1.0
+                    break
+                if (h[j] >= tp) if buy else (l[j] <= tp):
+                    r = TP_R
+                    break
+            if r is None:
+                r = ((c[last] - entry) if buy else (entry - c[last])) / risk
+            cost = spread + entry * COMMISSION_PCT / 100 * 2
+            out.append({"pair": pair, "time": hr, "variant": variant, "event": name,
+                        "r": r - cost / risk})
+    return out
+
+
+def streak(rs) -> int:
+    best = cur = 0
+    for r in rs:
+        cur = cur + 1 if r < 0 else 0
+        best = max(best, cur)
+    return best
+
+
+def row(df: pd.DataFrame) -> str:
+    if df.empty:
+        return "0 | — | — | —"
+    return (f"{len(df)} | {(df['r'] > 0).mean():.0%} | {df['r'].mean():+.2f}R | "
+            f"{df['r'].sum():+.0f}R")
+
+
+def main() -> None:
+    ev = load_news()
+    trades = []
+    for pair in PAIRS:
+        px = load_prices(pair)
+        if px is not None:
+            print(f"{pair}: {len(px)} candles {px.index.min()} → {px.index.max()}")
+            trades += simulate(pair, px, ev)
+    t = pd.DataFrame(trades)
+    if t.empty:
+        sys.exit("Sem trades.")
+    t = t.sort_values("time")
+    end = ev["when"].max()
+    print(f"\n# Notícia forte como ENTRADA — resultado\n")
+    print(f"Período: {t['time'].min():%Y-%m} → {t['time'].max():%Y-%m} (calendário vai até {end:%Y-%m-%d}). "
+          "Custos: spread x2 + comissão. Regra: treino e teste ≥ +0,10R com ≥ 100 trades cada.\n")
+    print("Variante | Parte | Trades | Ganhos | Média | Total | Pior sequência de stops")
+    passed = []
+    for v in ("MOMENTO", "CONTRA"):
+        d = t[t["variant"] == v]
+        tr, te = d[d["time"] < SPLIT], d[d["time"] >= SPLIT]
+        for name, part in (("treino 2016-20", tr), ("teste 2021+", te), ("tudo", d)):
+            print(f"{v} | {name} | {row(part)} | {streak(part['r'].tolist())}")
+        ok = (len(tr) >= 100 and len(te) >= 100 and tr["r"].mean() >= 0.10 and te["r"].mean() >= 0.10)
+        if ok:
+            passed.append(v)
+    print("\nPor par (teste 2021+):")
+    for v in ("MOMENTO", "CONTRA"):
+        for p in PAIRS:
+            d = t[(t["variant"] == v) & (t["pair"] == p) & (t["time"] >= SPLIT)]
+            print(f"  {v} {p}: {row(d)}")
+    print("\nPor tipo de notícia (só informação, tudo):")
+    keys = {"Payroll": "Non-Farm", "Inflação (CPI)": "CPI", "Juros": "Rate|Interest|Funds|Monetary Policy",
+            "Fed (FOMC)": "FOMC|Fed Chair|Powell"}
+    for v in ("MOMENTO", "CONTRA"):
+        for k, pat in keys.items():
+            d = t[(t["variant"] == v) & t["event"].str.contains(pat, case=False)]
+            print(f"  {v} {k}: {row(d)}")
+    print(f"\n**Passaram:** {', '.join(passed) if passed else 'nenhuma'}")
+
+
+if __name__ == "__main__":
+    main()

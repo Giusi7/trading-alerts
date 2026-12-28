@@ -159,6 +159,7 @@ def main() -> None:
     assert "CHF" in joined
     assert "Confluência PD+SESS" in joined, joined[-800:]  # etiqueta informativa (forex)
     assert "Como colocar no TradingView" in joined and "unidades" in joined and "Comissão estimada" in joined
+    assert "mova o stop para a entrada" in joined  # forex: proteção na metade do caminho até o TP
 
     saved = json.load(open(state_path))
     by_asset = {t["asset"]: t for t in saved["_trades"]}

@@ -56,7 +56,8 @@ def order_steps(asset: Asset, sig, rates: dict[str, float]) -> list[str]:
              f"   2) Take profit: {fmt(sig.tp1)}",
              f"   3) Risco CHF: {risk_chf:.0f}  (com o SL certo, a plataforma calcula o tamanho)"]
     if to_usd is None or not sig.risk:
-        return lines + ["   4) Confira o tamanho no gráfico: a linha do stop deve mostrar o risco acima."]
+        return lines + ["   4) Confira o tamanho no gráfico: a linha do stop deve mostrar o risco acima."] \
+            + protect_line(asset, sig)
     units = risk_chf * chf_usd(rates) / (sig.risk * to_usd)  # unidades do ativo para perder risk_chf no stop
     if asset.market == "forex":
         u_txt = f"~{units:,.0f} unidades".replace(",", ".")
@@ -69,7 +70,17 @@ def order_steps(asset: Asset, sig, rates: dict[str, float]) -> list[str]:
     fee = notional_chf * COMMISSION_PCT / 100 * 2
     lines.append(f"   4) Confira: {u_txt} e a linha do stop mostrando ~−{risk_chf:.0f} CHF")
     lines.append(f"   Comissão estimada: ~{fee:.0f} CHF (entrada + saída)")
-    return lines
+    return lines + protect_line(asset, sig)
+
+
+def protect_line(asset: Asset, sig) -> list[str]:
+    """Forex: stop para a entrada na metade do caminho até o TP (pedido do usuário, 28/12/2026).
+    Pesquisa de 10 anos (exit_research): única saída melhor que a do sistema no treino e no teste."""
+    if asset.market != "forex":
+        return []
+    half = sig.entry + (sig.tp1 - sig.entry) / 2
+    return [f"   📌 Proteção: quando o preço chegar em {fmt(half)} (metade do caminho até o TP), "
+            f"mova o stop para a entrada ({fmt(sig.entry)})."]
 
 
 def _dist(asset: Asset, a: float, b: float) -> str:

@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import pandas as pd
 
-from config import (ALL_ALTA, CRYPTO_ONLY_MAIN, CRYPTO_PAUSED, EU_STOCKS_PAUSED, BEYOND_LIMIT_MIN_RR, MAX_OPEN_CRYPTO, MAX_OPEN_TRADES, MEDIA_UNTIL, RISK_PCT, SEND_MEDIA,
+from config import (label, ALL_ALTA, CRYPTO_ONLY_MAIN, CRYPTO_PAUSED, EU_STOCKS_PAUSED, BEYOND_LIMIT_MIN_RR, MAX_OPEN_CRYPTO, MAX_OPEN_TRADES, MEDIA_UNTIL, RISK_PCT, SEND_MEDIA,
                     MONTH_STOP_R, MONTHLY_LIMIT, TZ_LOCAL)
 from research import cost_price
 from strategy import fmt
@@ -237,7 +237,8 @@ def close_alert(t: dict, state: dict, month: str, balance_chf: float) -> tuple[s
         short = f"{what}: {r:+.1f}R"
         result = (f"Resultado: {r:+.2f}R ≈ {r * risk_chf:+.0f} CHF "
                   f"(no tamanho sugerido: {risk_chf:.0f} CHF de risco, {t['risk_pct']:g}%)")
-    lines = [f"{icon} TRADE FECHADO — {t['asset']} ({side}) [{t['model']}]", result]
+    name = label(t["asset"], t.get("market", ""))
+    lines = [f"{icon} TRADE FECHADO — {name} ({side}) [{t['model']}]", result]
     if t.get("entry") is not None:
         lines.append(f"Entrada {fmt(t['entry'])} · Stop {fmt(t['stop'])} · TP1 {fmt(t['tp1'])}")
     if t.get("opened"):
@@ -253,7 +254,7 @@ def close_alert(t: dict, state: dict, month: str, balance_chf: float) -> tuple[s
         lines.append("Nenhum trade aberto agora.")
     lines += ["", "Se você operou na mão, o seu resultado pode ser diferente (lote, hora da saída).",
               "Me conte na reunião de domingo.", "", "Ferramenta de apoio — não é garantia de resultado."]
-    return f"{icon} {t['asset']} {short}", "\n".join(lines)
+    return f"{icon} {name} {short}", "\n".join(lines)
 
 
 def _month_line(state: dict, month: str) -> str:

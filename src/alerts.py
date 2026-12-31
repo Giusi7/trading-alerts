@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 
-from config import BALANCE_CHF, COMMISSION_PCT, FALLBACK_CHF_USD, Asset, risk_pct
+from config import BALANCE_CHF, COMMISSION_PCT, FALLBACK_CHF_USD, Asset, label, risk_pct
 from strategy import Signal, fmt
 
 
@@ -94,14 +94,14 @@ def format_alert(asset: Asset, sig: Signal, tf: str, rates: dict[str, float],
                  news_line: str) -> tuple[str, str]:
     buy = sig.direction == "BUY"
     icon, word = ("🟢", "COMPRA") if buy else ("🔴", "VENDA")
-    subject = f"{icon} {word} {asset.name} {tf} — Confiança {sig.confidence}"
+    subject = f"{icon} {word} {label(asset.name, asset.market)} {tf} — Confiança {sig.confidence}"
 
     pos_txt, real_risk, pct = position(asset, sig, rates)
     tp1_note = " (projetado — sem zona à frente)" if sig.projected else ""
     inval_side = "abaixo" if buy else "acima"
 
     lines = [
-        f"{icon} {word} — {asset.name} — {tf}",
+        f"{icon} {word} — {label(asset.name, asset.market)} — {tf}",
         f"📍 Onde operar: {asset.tradingview} (TradingView)",
         f"Confiança: {sig.confidence} ({sig.score}/5)",
         "",
@@ -175,14 +175,14 @@ def format_idea(asset: Asset, idea, tf: str, rates: dict[str, float], news_line:
     buy = idea.direction == "BUY"
     icon, word = ("🟢", "COMPRA") if buy else ("🔴", "VENDA")
     limit = idea.order == "LIMITE"
-    subject = (f"{icon} {word}{' LIMITE' if limit else ''} {asset.name} {tf} — "
+    subject = (f"{icon} {word}{' LIMITE' if limit else ''} {label(asset.name, asset.market)} {tf} — "
                f"{MODEL_NAME[idea.model]} — Confiança {idea.confidence}"
                f"{' ⭐' if idea.confidence == 'MUITO ALTA' else ''}")
     pos_txt, real_risk, pct = position(asset, idea, rates)
     inval_side = "abaixo" if buy else "acima"
 
     lines = [
-        f"{icon} {word} — {asset.name} — {tf}",
+        f"{icon} {word} — {label(asset.name, asset.market)} — {tf}",
         f"📍 Onde operar: {asset.tradingview} (TradingView)",
         f"Modelo: {MODEL_NAME[idea.model]} · Confiança: {idea.confidence}",
     ]

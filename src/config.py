@@ -294,3 +294,12 @@ class StrategyParams:
 
 
 PARAMS = StrategyParams()
+
+
+# etiqueta do mercado ao lado do nome nos e-mails (pedido do usuário, 31/12/2026)
+MARKET_TAG = {"forex": "💱 Forex", "crypto": "🪙 Cripto", "eu_stock": "🏢 Ação Europa", "us_stock": "🏢 Ação EUA"}
+
+
+def label(asset_name: str, market: str) -> str:
+    tag = MARKET_TAG.get(market)
+    return f"{asset_name} ({tag})" if tag else asset_name

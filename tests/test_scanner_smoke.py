@@ -153,7 +153,8 @@ def main() -> None:
     joined = "\n".join(b for _, b in sent)
     assert any("EUR/USD" in s and "alvo" in s for s in subjects), subjects  # fechou no TP1
     assert any("BTC/USD" in s for s in subjects), subjects  # legado fechou sem quebrar
-    assert any(s.startswith("🔴 VENDA GBP/USD") for s in subjects), subjects  # sinal novo
+    assert any(s.startswith("🔴 VENDA GBP/USD (💱 Forex)") for s in subjects), subjects  # sinal novo, com o mercado
+    assert any("EUR/USD (💱 Forex)" in s for s in subjects), subjects  # fechamento também mostra o mercado
     import re
     assert "Onde operar" in joined and re.search(r"Sinal \d+ do mês", joined), joined[:500]
     assert "CHF" in joined

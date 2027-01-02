@@ -1,0 +1,314 @@
+[
+{
+"title": "Bank Holiday",
+"ccy": "NZD",
+"impact": "Holiday",
+"time": "2026-12-27T21:00:00+01:00",
+"forecast": "",
+"previous": ""
+},
+{
+"title": "Bank Holiday",
+"ccy": "AUD",
+"impact": "Holiday",
+"time": "2026-12-27T22:00:00+01:00",
+"forecast": "",
+"previous": ""
+},
+{
+"title": "BOJ Summary of Opinions",
+"ccy": "JPY",
+"impact": "Low",
+"time": "2026-12-28T00:50:00+01:00",
+"forecast": "",
+"previous": ""
+},
+{
+"title": "Prelim Industrial Production m/m",
+"ccy": "JPY",
+"impact": "Low",
+"time": "2026-12-28T00:50:00+01:00",
+"forecast": "1.3%",
+"previous": "-1.6%"
+},
+{
+"title": "Retail Sales y/y",
+"ccy": "JPY",
+"impact": "Low",
+"time": "2026-12-28T00:50:00+01:00",
+"forecast": "2.7%",
+"previous": "3.6%"
+},
+{
+"title": "Bank Holiday",
+"ccy": "GBP",
+"impact": "Holiday",
+"time": "2026-12-28T09:00:00+01:00",
+"forecast": "",
+"previous": ""
+},
+{
+"title": "Bank Holiday",
+"ccy": "CAD",
+"impact": "Holiday",
+"time": "2026-12-28T14:00:00+01:00",
+"forecast": "",
+"previous": ""
+},
+{
+"title": "Goods Trade Balance",
+"ccy": "USD",
+"impact": "Low",
+"time": "2026-12-28T14:30:00+01:00",
+"forecast": "-145.7B",
+"previous": "-149.5B"
+},
+{
+"title": "Prelim Wholesale Inventories m/m",
+"ccy": "USD",
+"impact": "Low",
+"time": "2026-12-28T14:30:00+01:00",
+"forecast": "0.5%",
+"previous": "0.9%"
+},
+{
+"title": "President Trump Speaks",
+"ccy": "USD",
+"impact": "Medium",
+"time": "2026-12-28T15:30:00+01:00",
+"forecast": "",
+"previous": ""
+},
+{
+"title": "HPI m/m",
+"ccy": "USD",
+"impact": "Low",
+"time": "2026-12-29T15:00:00+01:00",
+"forecast": "0.1%",
+"previous": "0.0%"
+},
+{
+"title": "S&P/CS Composite-20 HPI y/y",
+"ccy": "USD",
+"impact": "Low",
+"time": "2026-12-29T15:00:00+01:00",
+"forecast": "2.4%",
+"previous": "2.6%"
+},
+{
+"title": "API Weekly Statistical Bulletin",
+"ccy": "USD",
+"impact": "Low",
+"time": "2026-12-29T22:30:00+01:00",
+"forecast": "",
+"previous": ""
+},
+{
+"title": "Nationwide HPI m/m",
+"ccy": "GBP",
+"impact": "Low",
+"time": "2026-12-30T08:00:00+01:00",
+"forecast": "-0.1%",
+"previous": "-0.2%"
+},
+{
+"title": "KOF Economic Barometer",
+"ccy": "CHF",
+"impact": "Low",
+"time": "2026-12-30T09:00:00+01:00",
+"forecast": "105.6",
+"previous": "106.1"
+},
+{
+"title": "Spanish Flash CPI y/y",
+"ccy": "EUR",
+"impact": "Low",
+"time": "2026-12-30T09:00:00+01:00",
+"forecast": "3.7%",
+"previous": "4.1%"
+},
+{
+"title": "M3 Money Supply y/y",
+"ccy": "EUR",
+"impact": "Low",
+"time": "2026-12-30T10:00:00+01:00",
+"forecast": "3.5%",
+"previous": "3.6%"
+},
+{
+"title": "Private Loans y/y",
+"ccy": "EUR",
+"impact": "Low",
+"time": "2026-12-30T10:00:00+01:00",
+"forecast": "3.1%",
+"previous": "3.1%"
+},
+{
+"title": "Chicago PMI",
+"ccy": "USD",
+"impact": "Low",
+"time": "2026-12-30T15:45:00+01:00",
+"forecast": "56.2",
+"previous": "57.4"
+},
+{
+"title": "Crude Oil Inventories",
+"ccy": "USD",
+"impact": "Low",
+"time": "2026-12-30T16:30:00+01:00",
+"forecast": "0.5M",
+"previous": "0.8M"
+},
+{
+"title": "FOMC Meeting Minutes",
+"ccy": "USD",
+"impact": "High",
+"time": "2026-12-30T20:00:00+01:00",
+"forecast": "",
+"previous": ""
+},
+{
+"title": "Bank Holiday",
+"ccy": "JPY",
+"impact": "Holiday",
+"time": "2026-12-31T01:00:00+01:00",
+"forecast": "",
+"previous": ""
+},
+{
+"title": "Manufacturing PMI",
+"ccy": "CNY",
+"impact": "Low",
+"time": "2026-12-31T02:30:00+01:00",
+"forecast": "49.4",
+"previous": "49.4"
+},
+{
+"title": "Non-Manufacturing PMI",
+"ccy": "CNY",
+"impact": "Low",
+"time": "2026-12-31T02:30:00+01:00",
+"forecast": "49.7",
+"previous": "49.7"
+},
+{
+"title": "German Bank Holiday",
+"ccy": "EUR",
+"impact": "Holiday",
+"time": "2026-12-31T08:02:00+01:00",
+"forecast": "",
+"previous": ""
+},
+{
+"title": "Unemployment Claims",
+"ccy": "USD",
+"impact": "Low",
+"time": "2026-12-31T14:30:00+01:00",
+"forecast": "188K",
+"previous": "181K"
+},
+{
+"title": "Natural Gas Storage",
+"ccy": "USD",
+"impact": "Low",
+"time": "2026-12-31T16:30:00+01:00",
+"forecast": "-92B",
+"previous": "-101B"
+},
+{
+"title": "Bank Holiday",
+"ccy": "NZD",
+"impact": "Holiday",
+"time": "2026-12-31T21:00:00+01:00",
+"forecast": "",
+"previous": ""
+},
+{
+"title": "Bank Holiday",
+"ccy": "AUD",
+"impact": "Holiday",
+"time": "2026-12-31T22:00:00+01:00",
+"forecast": "",
+"previous": ""
+},
+{
+"title": "Bank Holiday",
+"ccy": "JPY",
+"impact": "Holiday",
+"time": "2027-01-01T01:00:00+01:00",
+"forecast": "",
+"previous": ""
+},
+{
+"title": "Bank Holiday",
+"ccy": "CNY",
+"impact": "Holiday",
+"time": "2027-01-01T01:01:00+01:00",
+"forecast": "",
+"previous": ""
+},
+{
+"title": "Bank Holiday",
+"ccy": "CHF",
+"impact": "Holiday",
+"time": "2027-01-01T08:00:00+01:00",
+"forecast": "",
+"previous": ""
+},
+{
+"title": "French Bank Holiday",
+"ccy": "EUR",
+"impact": "Holiday",
+"time": "2027-01-01T08:01:00+01:00",
+"forecast": "",
+"previous": ""
+},
+{
+"title": "German Bank Holiday",
+"ccy": "EUR",
+"impact": "Holiday",
+"time": "2027-01-01T08:02:00+01:00",
+"forecast": "",
+"previous": ""
+},
+{
+"title": "Italian Bank Holiday",
+"ccy": "EUR",
+"impact": "Holiday",
+"time": "2027-01-01T08:03:00+01:00",
+"forecast": "",
+"previous": ""
+},
+{
+"title": "Bank Holiday",
+"ccy": "GBP",
+"impact": "Holiday",
+"time": "2027-01-01T09:00:00+01:00",
+"forecast": "",
+"previous": ""
+},
+{
+"title": "Bank Holiday",
+"ccy": "CAD",
+"impact": "Holiday",
+"time": "2027-01-01T14:00:00+01:00",
+"forecast": "",
+"previous": ""
+},
+{
+"title": "Bank Holiday",
+"ccy": "USD",
+"impact": "Holiday",
+"time": "2027-01-01T14:00:00+01:00",
+"forecast": "",
+"previous": ""
+},
+{
+"title": "President Trump Speaks",
+"ccy": "USD",
+"impact": "Medium",
+"time": "2027-01-02T15:00:00+01:00",
+"forecast": "",
+"previous": ""
+}
+]
